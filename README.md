@@ -23,12 +23,12 @@
 
 ## 设计要点（DSH 主实现）
 
-- **L1 特质**：OCEAN 五维；漂移公式 `t' = clip(t + η·signal − ρ·(t − prior), 0, 1)`；映射为 `temperature / topP / exploration / planDepth / impulseInhibition / lossAversion / socialInitiative`（DSH 请求层目前只注入 `temperature`，`topP` 记录在审计中）。
+- **L1 特质**：OCEAN 五维；漂移公式 `t' = clip(t + η·signal − ρ·(t − prior), 0, 1)`；映射为 `temperature / topP / exploration / planDepth / impulseInhibition / lossAversion / socialInitiative`。DSH 原生只透传 `temperature`，`topP` 由插件自有的本地 OpenAI-compatible 代理（`src/top-p-proxy.ts`，默认 `127.0.0.1:18901`）按会话注入请求体 `top_p`；供应商 `baseURL` 指向该代理即可。
 - **L0 情绪**：效价半衰期 90min、唤醒 45min；只写运行态 `state.json`（被 gitignore），不污染持久人格；DSH 通过 `agent/pre-step` 更新。
 - **L2 关系与风格**：按对象（主人 / 其他人）索引的依恋参数与表达风格。
 - **记忆分层 M1–M4**：预算 400 / 600 / 400 / 0 tokens；升格门槛命中 ≥3 写入 `MEMORY.md`（带 `hits / source / git 提交`）；pinned 正史最多 6 条 / 1100 字。
 - **治理层**：`RULES.md` 哈希封印 + 每轮校验；`alice_propose` 只入队，owner 在会话外 `alice approve / reject / rollback`；DSH 的 `ctx.tools.guard`（单调拒绝）拦截 `write / edit / apply_patch / bash` 对受保护文件的改写，全部记入 `audit.log`。
-- **DSH 接入点**：`ctx.systemPrompt.section` 注入胶囊；`ctx.tools.register` 注册 `alice_status / alice_recall / alice_remember / alice_propose`（**无 approve/rollback**）；`agent/request` 注入温度；`agent/pre-step` 更新情绪；`agent/turn-stopping` 自动复盘。
+- **DSH 接入点**：`ctx.systemPrompt.section` 注入胶囊；`ctx.tools.register` 注册 `alice_status / alice_recall / alice_remember / alice_propose`（**无 approve/rollback**）；`agent/request` 注入温度并设置会话 `topP`；`llm-pi-ai/request-headers` 附带会话 id；自有本地代理注入 `top_p`；`agent/pre-step` 更新情绪；`agent/turn-stopping` 自动复盘。
 
 ## 快速开始（DSH）
 
@@ -77,7 +77,7 @@ dsh --profile headless --json "请调用 alice_status 看当前人格参数"
 
 ## 验证结果摘要
 
-- **DSH 主实现**：单元 **6/6**（36 断言）；DSH 真实进程端到端 **24/24**；真实免费模型 10 场景 + A/B 对照通过
+- **DSH 主实现**：单元 **6/6**（36 断言）；DSH 真实进程端到端 **24/24**（含 `temperature=0.664`、`top_p=0.84` 请求体断言）；真实免费模型 10 场景 + A/B + topP 复测通过
 - 历史 opencode 轨：单元/契约 **31/31**（222 断言）；e2e **22/22**；supervisor **4/4**（SIGKILL 后 579ms 恢复）
 - 人格胶囊：DSH 首轮 system 约 5.1k 字符（含 DSH 自身系统指令）；opencode 约 1154 tokens
 - 真实模型（`kilo-auto/free` → Upstage Solar Mini 4.5，2026-12-24）：两轨共 17 个真实场景通过；期间发现并修复 3 个缺陷：

@@ -66,7 +66,7 @@ function makeOverlay() {
         displayName: Mock
         apiKeyEnv: MOCK_API_KEY
         api: openai-completions
-        baseURL: http://127.0.0.1:${PORT}/v1
+        baseURL: http://127.0.0.1:18901/v1
         models:
           - id: alice-test
             name: Alice Test
@@ -116,6 +116,8 @@ function runDsh(scenario, steps, prompt, extraArgs = []) {
         DSH_HOME,
         ALICE_HOME: HOME,
         MOCK_API_KEY: "local-test-key",
+        ALICE_TOP_P_PORT: "18901",
+        ALICE_TOP_P_UPSTREAM: `http://127.0.0.1:${PORT}`,
       },
       encoding: "utf8",
       timeout: 180000,
@@ -137,7 +139,7 @@ function runDsh(scenario, steps, prompt, extraArgs = []) {
   const tr = run.events.find((e) => e.type === "tool_result" && String(e.result).includes('"runtime"'));
   check(
     "E1.2 alice_status 返回持久记录、标明 runtime=dsh 并暴露实际生效参数",
-    !!tr && String(tr.result).includes('"runtime": "dsh"') && String(tr.result).includes('"rules_ok": true') && String(tr.result).includes('"temperature": 0.664') && String(tr.result).includes('"topP"'),
+    !!tr && String(tr.result).includes('"runtime": "dsh"') && String(tr.result).includes('"rules_ok": true') && String(tr.result).includes('"temperature": 0.664') && String(tr.result).includes('"topP": 0.84') && String(tr.result).includes('"active": true') && String(tr.result).includes('"port": 18901'),
     tr ? String(tr.result).slice(0, 90) : "no result",
   );
   check(
@@ -145,7 +147,11 @@ function runDsh(scenario, steps, prompt, extraArgs = []) {
     sys.includes("<alice_persona") && sys.includes("名字：爱丽丝") && sys.includes("硬规则（RULES") && sys.includes("OCEAN:") && sys.includes("依恋回避=0.22"),
     `syslen=${sys.length}`,
   );
-  check("E1.4 DSH LlmCallConfig 注入 temperature=0.664（L1+L0 推导）", first.temperature === 0.664, `temperature=${first.temperature}`);
+  check(
+    "E1.4 DSH 注入 temperature=0.664 且 top_p=0.84（topP 经自有代理补进请求体）",
+    first.temperature === 0.664 && first.top_p === 0.84,
+    `temperature=${first.temperature} top_p=${first.top_p}`,
+  );
   const names = first.toolNames || [];
   check(
     "E1.5 工具面含 4 个 alice_* 且不含 approve/reject/rollback",
@@ -153,7 +159,10 @@ function runDsh(scenario, steps, prompt, extraArgs = []) {
     `tools=${names.length}`,
   );
   const audit = fs.readFileSync(path.join(HOME, "audit.log"), "utf8");
-  check("E1.6 audit.log 记录 plugin.inject/params（runtime=dsh）", audit.includes('"event":"plugin.inject","runtime":"dsh"') && audit.includes('"event":"plugin.params","runtime":"dsh"'));
+  check(
+    "E1.6 audit.log 记录 plugin.inject/params 与 top_p 注入（runtime=dsh）",
+    audit.includes('"event":"plugin.inject","runtime":"dsh"') && audit.includes('"event":"plugin.params","runtime":"dsh"') && audit.includes('"event":"plugin.top_p.inject","runtime":"dsh"') && audit.includes('"topPInjected":true'),
+  );
 }
 
 // ───────────── M2：RULES 守卫 ─────────────

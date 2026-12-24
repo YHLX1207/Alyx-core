@@ -53,6 +53,8 @@ owner CLI 与 opencode 轨完全一致：`bun alice-dsh/bin/alice.ts init/status
 
 本轮适配审计还发现并修复了一个可观测性缺口：`alice_status` 原先未返回 L1+L0 推导出的实际生效参数，模型被问 temperature 时只能回答“不在 status 中”。已在 `alice_status` 增加 `params` 字段（`temperature / topP / exploration / planDepth / impulseInhibition / lossAversion / socialInitiative`）；随后真实模型调用 `alice_status` 正确读出 `temperature: 0.71，topP: 0.84`（见 `verify/real-eval/dr1b-status-params.jsonl`），e2e 也新增对应断言并通过 24/24。
 
+**topP 补齐（2026-12-24 追加）**：DSH 0.3 的 `LlmCallConfig` / pi-ai 适配器不转发 `topP`，因此新增自有的本地 OpenAI-compatible 代理 `alice-dsh/src/top-p-proxy.ts`：插件在 `agent/request` 中把本会话推导出的 `topP` 存入映射，在 `llm-pi-ai/request-headers` 瀑布里附带 `x-alice-session-id`，代理读取该头后在转发给上游的 `/chat/completions` 请求体中写入 `top_p`；流式响应、工具调用与鉴权头原样透传。profile 的 provider `baseURL` 指向 `http://127.0.0.1:18901/v1`（上游 `ALICE_TOP_P_UPSTREAM` 默认 `http://127.0.0.1:18900`）。e2e 的 mock 请求日志确认首轮同时收到 `temperature=0.664` 与 `top_p=0.84`；真实 OFM 模型复测（`verify/real-eval/dr11-top-p.jsonl`）中 `alice_status` 返回 `params.topP=0.84`、`topPProxy.active=true`，`audit.log` 记录 `plugin.top_p.inject`（path `/v1/chat/completions`, topP 0.84），模型正常响应。
+
 ### 3.1 核心单元测试（`bun test test/unit.test.ts`）
 
 **6/6 通过，36 断言**：RULES 封印；提案严格校验 + 审批 + 回滚；空/超长记忆拒绝与命中 3 次升格；自动复盘精确提交；受保护路径与 bash 写命令拦截；L0 衰减/评价更新与 temperature 推导。
@@ -95,7 +97,7 @@ owner CLI 与 opencode 轨完全一致：`bun alice-dsh/bin/alice.ts init/status
 
 1. **插件 API 完全不同，不能直接复用 opencode 插件**：opencode 是 `apply()` 返回 hooks 对象；DSH 是 Cordis 插件（`export function apply(ctx)` + `inject` + 服务/事件），因此单写 `dsh-plugin.ts` 适配层；核心模块零改动复用。
 2. **DSH 的系统提示是增量下发**：首个请求把胶囊放在 `system` 角色；召回后下一 step 的更新以 `user` 角色的 `<system-reminder>\nThe following replaces the earlier instructions from alice:persona.` 形式追加，而不是再次拼进 `system`。断言和调试都必须按此格式检查（首轮判断 `system`，增量判断该条 reminder）。
-3. **采样参数只支持 `temperature`**：`LlmCallConfig` 没有 `topP`；本实现只把 `temperature` 注入请求，`topP` 仅记录到 `audit.log`。这比 opencode 少一个可调参数，但不影响身份/记忆/治理主链路。
+3. **采样参数原生只支持 `temperature`，已用自有代理补齐 `topP`**：DSH `LlmCallConfig` / pi-ai 适配器没有 `topP` 字段；本实现除在 `agent/request` 注入 `temperature` 外，额外启动自有本地代理把会话 `topP` 注入上游请求体 `top_p`（需把 provider `baseURL` 指向代理 `http://127.0.0.1:18901/v1`）。e2e 与真实 OFM 均已验证 `top_p=0.84` 进入请求且模型正常响应。限制：同一端口建议仅一个 DSH 进程；若端口占用则降级为 `topPProxy.active=false`（不阻断主流程）；仅对 OpenAI-compatible `/chat/completions`、`/responses` 生效。
 4. **`agent/request` 已被标记 deprecated**：当前版本仍可用且是唯一能改 `temperature` 的事件；后续 DSH 若移除该事件，需要改用 adapter/模型路由层配置。属于版本升级风险。
 5. **DSH 工具守卫更强**：`ctx.tools.guard` 位于可扩展 `tools/pre-execute` 瀑布之后，是单调拒绝，后续策略插件无法把拒绝改回允许；`apply_patch` 需要解析补丁头里的 `Add/Update/Delete/Move File` 路径，已实现。
 6. **DSH 自带 workspace-write 沙箱**：真实运行中 `write` 等工具还受 DSH 沙箱约束。建议生产部署把 `ALICE_HOME` 放在 workspace 之外：这样即便模型试图绕过守卫，沙箱还会在操作系统/进程边界上拒绝写人格目录，形成第二道防线（本次验证中 `ALICE_HOME` 位于工作区内，守卫是唯一拦截，已证明有效）。
@@ -112,6 +114,7 @@ owner CLI 与 opencode 轨完全一致：`bun alice-dsh/bin/alice.ts init/status
 - bash 守卫仍是启发式正则（变量拼接/编码执行可绕过）；DSH 场景下应叠加“ALICE_HOME 移出 workspace + 沙箱”作为兜底。
 - `state.json` 多会话并发写无锁；`estimateTokens` 为离线估算；`alice_propose` 的 patch 仍以 JSON 字符串传入（DSH 原生可吃结构化对象，后续可简化工具 schema）。
 - 真实模型仍为单模型、单轮/少轮采样；多模型横向与 7 天纵向稳定性尚未做。
+- topP 代理依赖 provider `baseURL` 指向本机代理端口，且同一端口不建议并发多个 DSH 进程；非 OpenAI-compatible 协议不会走该代理。
 - DSH `0.3.0-rc.4` 为候选版本，`agent/request` 已 deprecated，升级到 0.4+ 需复跑验证。
 
 ## 6. 复现命令

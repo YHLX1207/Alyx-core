@@ -9,11 +9,20 @@ import { addMemory, curateSession, listTier, parseMemoryMd, recall, type TierId 
 import { appraisalFromText, appraiseAffect, loadAffect, saveAffect } from "./affect.ts";
 import { deriveParams, loadTraits } from "./traits.ts";
 import { buildCapsule } from "./capsule.ts";
+import { startTopPProxy, type TopPProxy } from "./top-p-proxy.ts";
 
 export const name = "alyx-core-dsh";
 export const inject = ["systemPrompt", "tools"];
 
-type Config = { home?: string };
+type Config = {
+  home?: string;
+  /** 是否启用本地 top_p 注入代理（默认 true；可用 ALICE_TOP_P_PROXY=0 关闭） */
+  topPProxy?: boolean;
+  /** 本代理监听端口（默认 18901；可用 ALICE_TOP_P_PORT 覆盖） */
+  topPPort?: number;
+  /** 上游 OpenAI-compatible 源站（默认 http://127.0.0.1:18900；可用 ALICE_TOP_P_UPSTREAM 覆盖） */
+  topPUpstream?: string;
+};
 
 const TIERS = ["M1", "M2", "M3", "M4"] as const;
 const KINDS = ["fact", "preference", "lesson", "about_me", "about_you", "episode", "skill", "semantic"] as const;
@@ -35,10 +44,27 @@ function patchPaths(input: string): string[] {
   return paths;
 }
 
-export function apply(ctx: Context, config: Config = {}) {
+export async function apply(ctx: Context, config: Config = {}) {
   const home = aliceHome(config.home || process.env.ALICE_HOME || path.join(process.cwd(), ".alice-dsh"));
   ensureHome(home);
   const workdir = process.cwd();
+
+  // top_p 注入代理：DSH 0.3 的 LlmCallConfig/pi-ai 适配器未暴露 topP，
+  // 这里用自有本地代理补齐；DSH 的 provider 需指向本代理（如 http://127.0.0.1:18901/v1）。
+  const topPEnabled = config.topPProxy ?? process.env.ALICE_TOP_P_PROXY !== "0";
+  const topPPort = Number(config.topPPort ?? process.env.ALICE_TOP_P_PORT ?? 18901);
+  const topPUpstream = String(config.topPUpstream ?? process.env.ALICE_TOP_P_UPSTREAM ?? "http://127.0.0.1:18900");
+  let topPProxy: TopPProxy = { active: false, port: topPPort, setTopP() {}, close() {} };
+  if (topPEnabled) {
+    topPProxy = await startTopPProxy({
+      port: topPPort,
+      upstream: topPUpstream,
+      onInject: (info) => audit(home, "plugin.top_p.inject", { runtime: "dsh", ...info }),
+      onError: (e) => audit(home, "plugin.top_p.proxy_error", { runtime: "dsh", message: e.message }),
+    });
+    audit(home, "plugin.top_p.proxy", { runtime: "dsh", active: topPProxy.active, port: topPProxy.port });
+  }
+  ctx.effect(() => () => topPProxy.close());
   // 每个会话最近一次召回的 M3 条目 id（内存中；决定 M3 是否注入胶囊）
   const recalledBySession = new Map<string, string[]>();
   const injectedKeys = new Set<string>();
@@ -73,6 +99,7 @@ export function apply(ctx: Context, config: Config = {}) {
       },
       memory: { counts, narrativeEntries: parseMemoryMd(home).length },
       pendingProposals: pending.map((p) => p.id),
+      topPProxy: { active: topPProxy.active, port: topPProxy.port },
       runtime: "dsh",
       note: "以上字段均来自 ALICE_HOME 下的持久记录，可由 alice_status 的证据链复核",
     };
@@ -243,14 +270,27 @@ export function apply(ctx: Context, config: Config = {}) {
     const traits = loadTraits(home);
     const affect = loadAffect(home);
     const p = deriveParams(traits.current, affect);
+    const sessionId = String(payload?.agent?.session?.id ?? "global");
+    topPProxy.setTopP(sessionId, p.topP);
     audit(home, "plugin.params", {
       runtime: "dsh",
-      sessionId: String(payload?.agent?.session?.id ?? "global"),
+      sessionId,
       temperature: p.temperature,
       topP: p.topP,
-      note: "DSH LlmCallConfig 无 topP 字段，仅注入 temperature；topP 仅记录",
+      topPInjected: topPProxy.active,
+      topPPort: topPProxy.port,
+      note: topPProxy.active
+        ? "temperature 经 DSH agent/request 注入；top_p 经自有本地代理按会话注入"
+        : "top_p 代理未激活（端口占用或已禁用），本次仅注入 temperature",
     });
     return { ...cfg, temperature: p.temperature };
+  });
+
+  // 4b) 给 pi-ai 发出的请求打上 DSH sessionId 头，供 top_p 代理按会话选择映射值
+  (ctx as any).on("llm-pi-ai/request-headers", (request: any, headers: Headers, next: () => Headers) => {
+    const out = next();
+    if (request?.sessionId) out.set("x-alice-session-id", String(request.sessionId));
+    return out;
   });
 
   // 5) 情绪更新：每个 turn 的首个 step 读取用户文本，更新 L0 效价/唤醒

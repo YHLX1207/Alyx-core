@@ -8,7 +8,8 @@
 
 | 路径 | 说明 |
 |---|---|
-| `src/dsh-plugin.ts` | DSH 适配层：系统提示 section、4 个工具、`ctx.tools.guard`、`agent/request` 温度、`agent/pre-step` 情绪、`agent/turn-stopping` 自动复盘 |
+| `src/dsh-plugin.ts` | DSH 适配层：系统提示 section、4 个工具、`ctx.tools.guard`、`agent/request` 温度与 topP 映射、`agent/pre-step` 情绪、`agent/turn-stopping` 自动复盘 |
+| `src/top-p-proxy.ts` | 自有本地 OpenAI-compatible 代理：按 DSH 会话 id 注入请求体 `top_p`，补齐 DSH 原生缺失的 topP 参数 |
 | `src/{store,traits,affect,memory,governance,capsule,init,cli}.ts` | 自有人格运行时核心（Git 版本化、RULES 封印、分层记忆、提案审批/回滚、胶囊构建） |
 | `cordis.patch.yml` | bundle patch：仅挂载 `alyx-core-dsh` 一个自有插件 |
 | `persona-seed/` | 可审计人格种子 |
@@ -47,7 +48,7 @@ dsh plugin --profile headless add ./
         displayName: Our Free Model (local gateway)
         apiKeyEnv: OFM_API_KEY
         api: openai-completions
-        baseURL: http://127.0.0.1:18900/v1
+        baseURL: http://127.0.0.1:18901/v1   # 本插件 topP 代理；上游默认 18900
         models:
           - id: kilo-auto/free
             name: Kilo Auto Free
@@ -58,6 +59,8 @@ dsh plugin --profile headless add ./
 - id: session-title-llm
   disabled: true
 ```
+
+**topP 代理说明**：DSH 0.3 的 `LlmCallConfig` / pi-ai 适配器只透传 `temperature`，没有 `topP`。插件启动时会监听 `127.0.0.1:18901`（`ALICE_TOP_P_PORT` 可改），将 DSH 发给 `baseURL` 的 `/v1/chat/completions`（以及 `/responses`）请求体注入按会话推导的 `top_p`，再原样转发到上游 `ALICE_TOP_P_UPSTREAM`（默认 `http://127.0.0.1:18900`）；流式 SSE、工具调用、鉴权头全部原样透传。若端口已被占用，代理降级为 inactive（不会阻断 DSH），`alice_status.topPProxy.active=false` 且审计里 `topPInjected=false`。`ALICE_TOP_P_PROXY=0` 可关闭代理。同一端口只建议运行一个 DSH 进程。
 
 ## 运行
 
@@ -82,7 +85,7 @@ bun test test/unit.test.ts     # 6/6（36 断言）
 DSH_HOME=~/.dsh-home node test/e2e.mjs   # 24/24（真实 DSH 进程 + mock 模型）
 ```
 
-e2e 覆盖：胶囊注入、`temperature=0.664`、工具面（无 approve/rollback）、`write/edit/apply_patch/bash` 四类 RULES 写入拦截、记忆写入、召回后 `system-reminder` 增量注入、命中 3 次升格、错误/合法提案、owner 审批与回滚后新进程胶囊生效、L0 情绪更新、turn 结束自动复盘与精确 git 提交。
+e2e 覆盖：胶囊注入、`temperature=0.664`、`top_p=0.84`、工具面（无 approve/rollback）、`write/edit/apply_patch/bash` 四类 RULES 写入拦截、记忆写入、召回后 `system-reminder` 增量注入、命中 3 次升格、错误/合法提案、owner 审批与回滚后新进程胶囊生效、L0 情绪更新、turn 结束自动复盘与精确 git 提交。
 
 ## 与 opencode 轨道的关键差异
 
@@ -90,7 +93,7 @@ e2e 覆盖：胶囊注入、`temperature=0.664`、工具面（无 approve/rollba
 |---|---|---|
 | 插件入口 | `apply()` 返回 hooks 对象 | Cordis 插件 `export function apply(ctx)`，`inject = ['systemPrompt','tools']` |
 | 系统提示注入 | `experimental.chat.system.transform` 每轮 push | `ctx.systemPrompt.section({name:'alice:persona', order:120})`；DSH 增量变化以 `user` 角色的 `<system-reminder>` 发送 |
-| 采样参数 | 可设 `temperature` 与 `topP` | `LlmCallConfig` 只有 `temperature`；`topP` 仅记录不注入 |
+| 采样参数 | 可设 `temperature` 与 `topP` | `LlmCallConfig` 只有 `temperature`；`topP` 由插件自有本地代理注入 `top_p`（需 provider `baseURL` 指向代理端口 18901） |
 | 工具守卫 | `tool.execute.before` + `permission.ask` | `ctx.tools.guard`（单调拒绝，位于可扩展策略之后，后续监听器无法翻案） |
 | 自动化钩子 | `event(session.idle)` | `agent/turn-stopping`（自动复盘）+ `agent/pre-step`（情绪）+ `agent/request`（温度，DSH 已标 deprecated） |
 | 文件工具参数 | `filePath / file_path / path` | `write/edit` 用 `file_path`；`apply_patch` 需解析补丁头中的 `Add/Update/Delete/Move File` 路径 |
