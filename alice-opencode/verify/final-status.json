@@ -1,12 +1,12 @@
 {
   "home": "/home/user/Doubao/chats/38461826541507330/alice-opencode/.alice",
-  "version": "c2ec49f",
+  "version": "0a4285a",
   "rules": {
     "ok": true,
     "actual": "1525ba4035a44ee2eb890b85f1046c27fb6cc9a5da98826fe0bc8da20cf63eb1",
     "sealed": "1525ba4035a44ee2eb890b85f1046c27fb6cc9a5da98826fe0bc8da20cf63eb1"
   },
-  "capsuleTokens": 1154,
+  "capsuleTokens": 1171,
   "breakdown": {
     "pinned": {
       "chars": 215,
@@ -24,7 +24,7 @@
       "chars": 331
     },
     "l1": 29,
-    "l2": 59,
+    "l2": 76,
     "M1": {
       "tokens": 0,
       "budget": 400,
@@ -49,11 +49,11 @@
       "items": 0,
       "dropped": 0
     },
-    "totalTokens": 1154
+    "totalTokens": 1171
   },
   "proposals": [
     {
-      "id": "prop-my15mibt-98a3",
+      "id": "prop-my166utc-5f82",
       "target": "bonds",
       "status": "approved",
       "rationale": "经历了一次重大信任修复后的叙事级事件"

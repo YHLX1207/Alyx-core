@@ -178,7 +178,7 @@ export function classifyTarget(home: string, target: string, cwd: string): { pro
   return { protected: false, rel };
 }
 
-const SHELL_WRITE_HINTS = /(>|>>|tee\b|sed\s+-i|\brm\b|\bmv\b|\bcp\b|\btruncate\b|\bchmod\b|node\s+-e|python3?\s+-c|\bgit\b[^\n]*(checkout|reset|revert|commit|add|stash|clean|apply))/i;
+const SHELL_WRITE_HINTS = /(>|>>|tee\b|sed\s+-i|perl\s+-[a-z]*i|ruby\s+-i|\brm\b|\bmv\b|\bcp\b|\bdd\b|\binstall\b|\bln\b|\btruncate\b|\bchmod\b|\bchown\b|\bpatch\b|node\s+-e|python3?\s+-c|\b(?:set|add|out|clear|remove|move|copy|new)-?(?:content|item|file)\b|\bset-item\b|\bgit\b[^\n]*(checkout|reset|revert|commit|add|stash|clean|apply))/i;
 
 /** 检查 bash 命令是否试图改写受保护路径（保守：命中受保护文件名 + 写指令即拦截） */
 export function inspectBash(home: string, command: string, cwd: string): { blocked: boolean; reason?: string } {

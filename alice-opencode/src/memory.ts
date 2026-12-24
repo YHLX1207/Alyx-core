@@ -4,7 +4,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
-import { audit, estimateTokens, gitCommitAll, readText, readJson, writeJson } from "./store.ts";
+import { audit, estimateTokens, gitCommitPaths, readText, readJson, writeJson } from "./store.ts";
 
 export type TierId = "M1" | "M2" | "M3" | "M4";
 
@@ -82,11 +82,15 @@ export function addMemory(
   home: string,
   input: { tier: TierId; text: string; kind?: string; sessionId?: string; pinned?: boolean; now?: Date },
 ): MemItem {
+  if (!MEMORY_TIERS.includes(input.tier)) throw new Error(`未知记忆层: ${input.tier}`);
+  const text = String(input.text ?? "").trim();
+  if (!text) throw new Error("记忆文本不能为空");
+  if (text.length > 4000) throw new Error("记忆文本过长（最多 4000 字）");
   const now = input.now ?? new Date();
   const item: MemItem = {
     id: newId(),
     ts: now.toISOString(),
-    text: input.text.trim(),
+    text,
     kind: input.kind || "fact",
     hits: 0,
     ...(input.sessionId ? { sessionId: input.sessionId } : {}),
@@ -246,7 +250,11 @@ export function promote(
   const items = listTier(home, tier).map((i) => (i.id === item.id ? { ...i, promoted: true } : i));
   saveTier(home, tier, items);
   audit(home, "memory.promote", { id: item.id, tier, hits: item.hits, section });
-  const commit = gitCommitAll(home, `narrative: promote ${item.id} (hits=${item.hits}) from ${tier}`);
+  const commit = gitCommitPaths(home, `narrative: promote ${item.id} (hits=${item.hits}) from ${tier}`, [
+    "MEMORY.md",
+    TIER_CONFIG[tier].file,
+    "audit.log",
+  ]);
   return { ok: true, commit, section };
 }
 
@@ -337,6 +345,10 @@ export function curateSession(home: string, sessionId: string, now = new Date())
   const ids = new Set(mine.map((e) => e.id));
   saveTier(home, "M3", eps.map((e) => (ids.has(e.id) ? { ...e, archived: true } : e)));
   audit(home, "memory.curate", { sessionId, moved: mine.length });
-  const commit = gitCommitAll(home, `auto: curate session ${sessionId} → journal (${mine.length} items)`);
+  const commit = gitCommitPaths(home, `auto: curate session ${sessionId} → journal (${mine.length} items)`, [
+    path.relative(home, journal).replace(/\\/g, "/"),
+    TIER_CONFIG.M3.file,
+    "audit.log",
+  ]);
   return { moved: mine.length, journal, commit };
 }

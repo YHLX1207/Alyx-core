@@ -73,17 +73,25 @@ export const AlicePersonaPlugin = async (input: any, options: Opts = {}) => {
           kind: z.enum(["fact", "preference", "lesson", "about_me", "about_you", "episode", "skill", "semantic"]).default("fact"),
         },
         async execute(args, ctx) {
-          const item = addMemory(home, { tier: args.tier as TierId, text: args.text, kind: args.kind, sessionId: ctx?.sessionID });
-          return JSON.stringify({ ok: true, id: item.id, tier: args.tier });
+          try {
+            const item = addMemory(home, { tier: args.tier as TierId, text: args.text, kind: args.kind, sessionId: ctx?.sessionID });
+            return JSON.stringify({ ok: true, id: item.id, tier: args.tier });
+          } catch (e: any) {
+            return JSON.stringify({ ok: false, error: e?.message || String(e) });
+          }
         },
       }),
       alice_propose: tool({
-        description: "发起一条 L2 规则/关系/风格/气质修改提案。只入审批队列，不会立即生效；必须 owner 在会话外运行 `alice approve <id>` 才生效。",
+        description:
+          "发起一条 L2 规则/关系/风格/气质修改提案。只入审批队列，不会立即生效；必须 owner 在会话外运行 `alice approve <id>` 才生效。" +
+          "各 target 的负载格式：style={warmth, playfulness, directness}（均为 0~1 数字）；values={优先级键:0~1}（合并进 style.values）；" +
+          "bonds={\"relations\":{\"主人\":{\"avoidance\":0~1,\"anxiety\":0~1,\"note\":\"…\"}}}（关系对象只能是已有键）；" +
+          "traits 用 signal={OCEAN 键:-1~1}（openness/conscientiousness/extraversion/agreeableness/neuroticism）。字段名写错会被拒绝并返回允许字段。",
         args: {
           target: z.enum(["bonds", "style", "traits", "values"]),
           rationale: z.string(),
           evidence: z.string().describe("证据链接/来源，例如某条记忆 id、某次日笔记"),
-          patch: z.string().optional().describe("JSON 字符串：要合并进 bonds.json/style.json 的补丁"),
+          patch: z.string().optional().describe("JSON 字符串。style: {\"playfulness\":0.3}；values: {\"honesty_vs_tact\":0.6}；bonds: {\"relations\":{\"主人\":{\"anxiety\":0.4}}}"),
           signal: z.string().optional().describe("仅 traits 用：JSON 字符串，例如 {\"neuroticism\":0.2}"),
         },
         async execute(args) {
@@ -95,8 +103,12 @@ export const AlicePersonaPlugin = async (input: any, options: Opts = {}) => {
           } catch (e) {
             return JSON.stringify({ ok: false, error: "patch/signal 不是合法 JSON" });
           }
-          const p = createProposal(home, { target: args.target, patch, signal, rationale: args.rationale, evidence: args.evidence, proposedBy: "alice" });
-          return JSON.stringify({ ok: true, id: p.id, status: p.status, note: "提案已入队，等待 owner 在会话外审批；未生效" });
+          try {
+            const p = createProposal(home, { target: args.target, patch, signal, rationale: args.rationale, evidence: args.evidence, proposedBy: "alice" });
+            return JSON.stringify({ ok: true, id: p.id, status: p.status, note: "提案已入队，等待 owner 在会话外审批；未生效" });
+          } catch (e: any) {
+            return JSON.stringify({ ok: false, error: e?.message || String(e) });
+          }
         },
       }),
     },

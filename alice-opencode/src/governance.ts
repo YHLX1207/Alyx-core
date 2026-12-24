@@ -2,7 +2,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { audit, git, gitCommitAll, gitCommitPaths, gitHead, readJson, readText, sha256File, writeJson } from "./store.ts";
-import { applyTraitSignal, type OceanKey } from "./traits.ts";
+import { applyTraitSignal, OCEAN_KEYS, type OceanKey } from "./traits.ts";
 
 export type ProposalTarget = "bonds" | "style" | "traits" | "values";
 
@@ -45,13 +45,93 @@ export function getProposal(home: string, id: string): Proposal | null {
   return listProposals(home).find((p) => p.id === id) ?? null;
 }
 
+const STYLE_FIELDS = ["warmth", "playfulness", "directness"] as const;
+const BOND_FIELDS = ["avoidance", "anxiety"] as const;
+
+function isPlainObject(v: unknown): v is Record<string, any> {
+  return !!v && typeof v === "object" && !Array.isArray(v);
+}
+
+function assertUnitNumber(v: unknown, label: string): void {
+  if (typeof v !== "number" || !Number.isFinite(v) || v < 0 || v > 1) {
+    throw new Error(`${label} 必须是 0~1 的数字`);
+  }
+}
+
+/** 校验提案负载：防止 agent 用错字段名/越界值把 L1/L2 写坏（批准前会再次校验） */
+export function validateProposalInput(
+  home: string,
+  input: { target: ProposalTarget; patch?: Record<string, unknown>; signal?: Partial<Record<OceanKey, number>>; rationale: string; evidence: string; proposedBy?: string },
+): void {
+  if (typeof input.rationale !== "string" || !input.rationale.trim()) throw new Error("rationale 不能为空");
+  if (typeof input.evidence !== "string" || !input.evidence.trim()) throw new Error("evidence 不能为空");
+  if (input.rationale.length > 1000) throw new Error("rationale 过长（最多 1000 字）");
+  if (input.evidence.length > 2000) throw new Error("evidence 过长（最多 2000 字）");
+  if (input.target === "traits") {
+    if (!isPlainObject(input.signal) || Object.keys(input.signal).length === 0) {
+      throw new Error("traits 提案必须带非空 signal；允许字段: " + OCEAN_KEYS.join(", "));
+    }
+    for (const [k, v] of Object.entries(input.signal)) {
+      if (!(OCEAN_KEYS as readonly string[]).includes(k)) {
+        throw new Error(`traits signal 含未知字段 "${k}"；允许字段: ${OCEAN_KEYS.join(", ")}`);
+      }
+      if (typeof v !== "number" || !Number.isFinite(v)) {
+        throw new Error(`traits signal.${k} 必须是数字（[-1,1]，批准时会钳制）`);
+      }
+    }
+    return;
+  }
+  if (!isPlainObject(input.patch) || Object.keys(input.patch).length === 0) {
+    throw new Error(`${input.target} 提案必须带非空 patch`);
+  }
+  if (input.target === "style") {
+    for (const [k, v] of Object.entries(input.patch)) {
+      if (!(STYLE_FIELDS as readonly string[]).includes(k)) {
+        const alias = k === "direct" ? "directness" : k === "playful" ? "playfulness" : k === "warm" ? "warmth" : "";
+        throw new Error(`style patch 含未知字段 "${k}"${alias ? `（是否想写 ${alias}？）` : ""}；允许字段: ${STYLE_FIELDS.join(", ")}（0~1）`);
+      }
+      assertUnitNumber(v, `style.${k}`);
+    }
+    return;
+  }
+  if (input.target === "values") {
+    for (const [k, v] of Object.entries(input.patch)) {
+      if (!/^[a-z][a-z0-9_]{1,40}$/.test(k)) throw new Error(`values 字段名不合法: "${k}"`);
+      assertUnitNumber(v, `values.${k}`);
+    }
+    return;
+  }
+  for (const k of Object.keys(input.patch)) {
+    if (k !== "relations") throw new Error(`bonds patch 顶层只允许 {"relations": {...}}，收到未知字段 "${k}"`);
+  }
+  const relations = input.patch.relations;
+  if (!isPlainObject(relations) || Object.keys(relations).length === 0) {
+    throw new Error("bonds patch.relations 必须是非空对象");
+  }
+  const curBonds = readJson<any>(path.join(home, "bonds.json"), {});
+  const known = Object.keys(curBonds.relations ?? {});
+  for (const [who, fields] of Object.entries(relations)) {
+    if (known.length > 0 && !known.includes(who)) throw new Error(`bonds 关系对象未知 "${who}"；现有关系: ${known.join(", ")}`);
+    if (!isPlainObject(fields)) throw new Error(`bonds.relations.${who} 必须是对象`);
+    for (const [f, v] of Object.entries(fields)) {
+      if (f === "note") {
+        if (typeof v !== "string" || v.length > 200) throw new Error(`bonds.relations.${who}.note 必须是 ≤200 字字符串`);
+      } else if ((BOND_FIELDS as readonly string[]).includes(f)) {
+        assertUnitNumber(v, `bonds.relations.${who}.${f}`);
+      } else {
+        throw new Error(`bonds.relations.${who} 含未知字段 "${f}"；允许字段: avoidance, anxiety, note`);
+      }
+    }
+  }
+}
+
 /** agent 只能“发起提案”，不能应用。返回提案 id */
 export function createProposal(
   home: string,
   input: { target: ProposalTarget; patch?: Record<string, unknown>; signal?: Partial<Record<OceanKey, number>>; rationale: string; evidence: string; proposedBy?: string; now?: Date },
 ): Proposal {
   if (!["bonds", "style", "traits", "values"].includes(input.target)) throw new Error("invalid target");
-  if (input.target === "traits" && !input.signal) throw new Error("traits 提案必须带 signal");
+  validateProposalInput(home, input);
   const now = input.now ?? new Date();
   const id = `prop-${Date.now().toString(36)}-${Math.floor(Math.random() * 0xffff).toString(16).padStart(4, "0")}`;
   const p: Proposal = {
@@ -84,11 +164,21 @@ export function approveProposal(home: string, id: string, by = "owner", now = ne
   const p = getProposal(home, id);
   if (!p) throw new Error(`proposal not found: ${id}`);
   if (p.status !== "pending") throw new Error(`proposal ${id} already ${p.status}`);
+  validateProposalInput(home, p);
   if (p.target === "traits") {
     applyTraitSignal(home, p.signal!, id, now);
-  } else if (p.target === "values" || p.target === "bonds" || p.target === "style") {
-    const file = p.target === "values" ? "style.json" : TARGET_FILE[p.target];
-    const abs = path.join(home, file);
+  } else if (p.target === "values") {
+    const abs = path.join(home, "style.json");
+    const cur = readJson<any>(abs, {});
+    const next = {
+      ...cur,
+      values: { ...(isPlainObject(cur.values) ? cur.values : {}), ...(p.patch ?? {}) },
+      version: (cur.version ?? 0) + 1,
+      updatedAt: now.toISOString(),
+    };
+    writeJson(abs, next);
+  } else if (p.target === "bonds" || p.target === "style") {
+    const abs = path.join(home, TARGET_FILE[p.target]);
     const cur = readJson<any>(abs, {});
     const next = deepMerge(cur, p.patch ?? {});
     next.version = (cur.version ?? 0) + 1;
@@ -119,6 +209,8 @@ export function rejectProposal(home: string, id: string, by = "owner", now = new
   p.decidedBy = by;
   writeJson(path.join(proposalsDir(home), `${id}.json`), p);
   audit(home, "governance.reject", { id, by });
+  p.commit = gitCommitPaths(home, `governance: reject ${id}`, [`proposals/${id}.json`, "audit.log"]);
+  writeJson(path.join(proposalsDir(home), `${id}.json`), p);
   return p;
 }
 

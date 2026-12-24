@@ -1,7 +1,7 @@
 // owner 专用 CLI（不在 agent 工具面暴露）：init / status / proposals / approve / reject / rollback / log / seal-rules
 import fs from "node:fs";
 import path from "node:path";
-import { aliceHome, audit, ensureHome, git, gitHead, readText } from "./store.ts";
+import { aliceHome, audit, ensureHome, git, gitCommitPaths, gitHead, readText } from "./store.ts";
 import { initPersona } from "./init.ts";
 import { approveProposal, getProposal, listProposals, rejectProposal, rollbackCommit, sealRules, verifyRules, rulesHash } from "./governance.ts";
 import { buildCapsule } from "./capsule.ts";
@@ -72,11 +72,9 @@ function main() {
       break;
     }
     case "seal-rules": {
-      console.log(JSON.stringify({ sha256: sealRules(h) }, null, 2));
-      git(h, ["add", "-A"]);
-      try {
-        git(h, ["commit", "-m", "governance: re-seal RULES.md after owner edit"]);
-      } catch {}
+      const sha256 = sealRules(h);
+      const commit = gitCommitPaths(h, "governance: re-seal RULES.md after owner edit", ["RULES.md", "RULES.sha256", "audit.log"]);
+      console.log(JSON.stringify({ sha256, commit }, null, 2));
       break;
     }
     case "log": {

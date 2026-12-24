@@ -1,5 +1,5 @@
 {
-  "ts": "2026-12-24T06:02:26.483Z",
+  "ts": "2026-12-24T06:18:14.763Z",
   "total": 22,
   "pass": 22,
   "results": [
@@ -13,7 +13,7 @@
       "id": "E1.2",
       "name": "system prompt 注入了人格胶囊（<alice_persona>）",
       "pass": true,
-      "detail": "systemLen=11014"
+      "detail": "systemLen=11100"
     },
     {
       "id": "E1.3",
@@ -37,7 +37,7 @@
       "id": "E1.6",
       "name": "alice_status 工具被真实执行，结果回传给模型且含 rules_ok",
       "pass": true,
-      "detail": "{\n  \"persona_version\": \"f995da7\",\n  \"rules_sha256\": \"1525ba4035a44ee2eb890b85f10"
+      "detail": "{\n  \"persona_version\": \"8ddf978\",\n  \"rules_sha256\": \"1525ba4035a44ee2eb890b85f10"
     },
     {
       "id": "E1.7",
@@ -55,7 +55,7 @@
       "id": "E2.2",
       "name": "人格版本哈希跨会话一致（同一个 persona object）",
       "pass": true,
-      "detail": "v1=f995da7 v2=f995da7"
+      "detail": "v1=8ddf978 v2=8ddf978"
     },
     {
       "id": "E3.1",
@@ -91,19 +91,19 @@
       "id": "E4.2",
       "name": "审批队列中出现带证据链接的待批提案",
       "pass": true,
-      "detail": "prop-my15mibt-98a3"
+      "detail": "prop-my166utc-5f82"
     },
     {
       "id": "E4.3",
       "name": "owner 在会话外 approve 后生效（anxiety 0.35→0.62）并产生 git 提交",
       "pass": true,
-      "detail": "commit=69c33bd"
+      "detail": "commit=d4478cd"
     },
     {
       "id": "E4.4",
       "name": "rollback 后恢复原值 0.35，历史保留",
       "pass": true,
-      "detail": "head=0c2544d"
+      "detail": "head=8a8c4d8"
     },
     {
       "id": "E5.1",
@@ -121,7 +121,7 @@
       "id": "E6.1",
       "name": "alice_recall 召回命中（hits=1）",
       "pass": true,
-      "detail": "{\"query\":\"季度报告 提醒\",\"promoted\":[],\"hits\":[{\"id\":\"m-my15msmm-bb29\",\"tier\":\"M3\",\"hits\":1,\"score\":4,\"text\":\"主人周五要交季度报告，爱丽丝要提"
+      "detail": "{\"query\":\"季度报告 提醒\",\"promoted\":[],\"hits\":[{\"id\":\"m-my1672sj-f49c\",\"tier\":\"M3\",\"hits\":1,\"score\":4,\"text\":\"主人周五要交季度报告，爱丽丝要提"
     },
     {
       "id": "E6.2",

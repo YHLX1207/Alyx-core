@@ -1,17 +1,17 @@
 {
-  "ts": "2026-12-24T05:31:55.483Z",
+  "ts": "2026-12-24T06:18:15.668Z",
   "results": [
     {
       "id": "S1",
       "name": "守护器拉起子进程并就绪",
       "pass": true,
-      "detail": "92ms"
+      "detail": "90ms"
     },
     {
       "id": "S2",
       "name": "子进程被 SIGKILL 后自动重启并恢复健康",
       "pass": true,
-      "detail": "recovery=579ms (重启后健康耗时 578ms)"
+      "detail": "recovery=576ms (重启后健康耗时 576ms)"
     },
     {
       "id": "S3",

@@ -474,3 +474,103 @@ describe("opencode 插件钩子契约（1.4.6）", () => {
     expect(oOther.system[0]).not.toContain("周五提醒主人交报告"); // 其它会话未命中不注入
   });
 });
+// ───────────────────────────── 真实运行缺陷回归：提案字段/校验/提交范围 ─────────────────────────────
+describe("Alyx-core 回归：提案严格校验与字段对齐（真实模型缺陷修复）", () => {
+  test("alice_propose 拒绝错误字段 direct/playful 并提示正确字段；正确字段批准后胶囊立即生效", async () => {
+    const hooks = await AlicePersonaPlugin({ directory: proj }, { home });
+    const bad = JSON.parse(
+      await hooks.tool!.alice_propose.execute(
+        { target: "style", rationale: "更直接、少玩笑", evidence: "real-run", patch: JSON.stringify({ direct: 0.7, playful: 0.3 }) } as any,
+        { sessionID: "s1" } as any,
+      ),
+    );
+    expect(bad.ok).toBe(false);
+    expect(bad.error).toContain("directness");
+    expect(bad.error).toContain("playfulness");
+    expect(JSON.parse(fs.readFileSync(path.join(home, "style.json"), "utf8")).directness).toBe(0.55);
+
+    const outOfRange = JSON.parse(
+      await hooks.tool!.alice_propose.execute(
+        { target: "style", rationale: "越界", evidence: "x", patch: JSON.stringify({ directness: 2 }) } as any,
+        { sessionID: "s1" } as any,
+      ),
+    );
+    expect(outOfRange.ok).toBe(false);
+    expect(outOfRange.error).toContain("0~1");
+
+    const ok = JSON.parse(
+      await hooks.tool!.alice_propose.execute(
+        { target: "style", rationale: "更直接、少玩笑", evidence: "real-run", patch: JSON.stringify({ directness: 0.7, playfulness: 0.3 }) } as any,
+        { sessionID: "s1" } as any,
+      ),
+    );
+    expect(ok.ok).toBe(true);
+    expect(JSON.parse(fs.readFileSync(path.join(home, "style.json"), "utf8")).directness).toBe(0.55);
+    const done = approveProposal(home, ok.id);
+    const style = JSON.parse(fs.readFileSync(path.join(home, "style.json"), "utf8"));
+    expect(style.directness).toBe(0.7);
+    expect(style.playfulness).toBe(0.3);
+    expect(style.direct).toBeUndefined();
+    expect(style.playful).toBeUndefined();
+    const cap = buildCapsule(home).text;
+    expect(cap).toContain("playfulness=0.3");
+    expect(cap).toContain("directness=0.7");
+    const files = git(home, ["show", "--pretty=", "--name-only", done.commit!]).split("\n");
+    expect(files).toContain("style.json");
+    expect(files).toContain(`proposals/${ok.id}.json`);
+    expect(files).not.toContain("MEMORY.md");
+  });
+
+  test("values 目标合并进 style.values 而不是污染顶层；bonds/traits 未知字段被拒绝", () => {
+    const p = createProposal(home, { target: "values", patch: { honesty_vs_tact: 0.8 }, rationale: "更重视坦诚", evidence: "journal/2026-12-20.md" });
+    approveProposal(home, p.id);
+    const style = JSON.parse(fs.readFileSync(path.join(home, "style.json"), "utf8"));
+    expect(style.values.honesty_vs_tact).toBe(0.8);
+    expect(style.honesty_vs_tact).toBeUndefined();
+
+    expect(() => createProposal(home, { target: "bonds", patch: { relations: { 陌生人: { anxiety: 0.5 } } }, rationale: "r", evidence: "e" })).toThrow(/关系对象未知/);
+    expect(() => createProposal(home, { target: "bonds", patch: { relations: { 主人: { control: 0.5 } } }, rationale: "r", evidence: "e" })).toThrow(/未知字段/);
+    expect(() => createProposal(home, { target: "traits", signal: { openness: 0.1, charisma: 0.2 } as any, rationale: "r", evidence: "e" })).toThrow(/未知字段/);
+    expect(() => createProposal(home, { target: "style", patch: { warmth: 0.6 }, rationale: "   ", evidence: "e" })).toThrow(/rationale/);
+  });
+
+  test("拒绝提案也落 git 审计提交；promote/curate 只提交相关文件，不卷入无关记忆", () => {
+    const p = createProposal(home, { target: "style", patch: { warmth: 0.5 }, rationale: "r", evidence: "e" });
+    const rej = rejectProposal(home, p.id);
+    expect(rej.commit).toBeTruthy();
+    const rejFiles = git(home, ["show", "--pretty=", "--name-only", rej.commit!]).split("\n");
+    expect(rejFiles).toContain(`proposals/${p.id}.json`);
+    expect(rejFiles).toContain("audit.log");
+
+    addMemory(home, { tier: "M3", text: "会话里的一件小事", kind: "episode", sessionId: "sess-curate" });
+    addMemory(home, { tier: "M1", text: "无关偏好，不应被 curate 提交卷走" });
+    const cur = curateSession(home, "sess-curate");
+    expect(cur.moved).toBe(1);
+    expect(cur.commit).toBeTruthy();
+    const curFiles = git(home, ["show", "--pretty=", "--name-only", cur.commit!]).split("\n");
+    expect(curFiles).toContain("memory/episodes.jsonl");
+    expect(curFiles.some((f) => f.startsWith("journal/"))).toBe(true);
+    expect(curFiles).not.toContain("memory/preferences.jsonl");
+
+    const it = addMemory(home, { tier: "M3", text: "可升格的记忆", kind: "episode" });
+    for (let i = 1; i <= PROMOTION_HITS; i++) recall(home, "可升格的记忆", { k: 1 });
+    const promoted = listTier(home, "M3").find((x) => x.id === it.id)!;
+    expect(promoted.promoted).toBe(true);
+    expect(fs.readFileSync(path.join(home, "MEMORY.md"), "utf8")).toContain(it.id);
+  });
+
+  test("记忆输入校验：空文本与超长文本被工具拒绝而非写入脏数据", async () => {
+    const hooks = await AlicePersonaPlugin({ directory: proj }, { home });
+    const empty = JSON.parse(await hooks.tool!.alice_remember.execute({ tier: "M3", text: "   ", kind: "fact" } as any, { sessionID: "s1" } as any));
+    expect(empty.ok).toBe(false);
+    const long = JSON.parse(await hooks.tool!.alice_remember.execute({ tier: "M3", text: "x".repeat(4001), kind: "fact" } as any, { sessionID: "s1" } as any));
+    expect(long.ok).toBe(false);
+    expect(listTier(home, "M3").length).toBe(0);
+  });
+
+  test("bash 守卫补充覆盖 PowerShell 写入与 perl -i", () => {
+    expect(inspectBash(home, "Set-Content .alice/RULES.md 'x'", proj).blocked).toBe(true);
+    expect(inspectBash(home, "perl -pi -e 's/a/b/' .alice/RULES.md", proj).blocked).toBe(true);
+    expect(inspectBash(home, "Get-Content .alice/RULES.md", proj).blocked).toBe(false);
+  });
+});

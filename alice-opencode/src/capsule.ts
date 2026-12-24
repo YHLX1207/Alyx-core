@@ -68,7 +68,7 @@ export function buildCapsule(home: string, opts: { now?: Date; recalledIds?: str
   for (const [who, v] of Object.entries<any>(bonds.relations ?? {})) {
     L.push(`- ${who}: 依恋回避=${v.avoidance} 依恋焦虑=${v.anxiety}${v.note ? `（${v.note}）` : ""}`);
   }
-  L.push(`- 表达风格: 温暖=${style.warmth} 玩笑=${style.playfulness} 直接=${style.directness}`);
+  L.push(`- 表达风格: warmth=${style.warmth} playfulness=${style.playfulness} directness=${style.directness}（提案 style 只接受这三个字段名，0~1）`);
   if (style.values) L.push(`- 价值观优先级: ${JSON.stringify(style.values)}`);
   L.push("## 运行时状态（L0 · 仅本轮有效，不写回人格）");
   L.push(`valence=${affect.valence} arousal=${affect.arousal}（halfLifeMin: valence ${affect.halfLifeMin.valence}, arousal ${affect.halfLifeMin.arousal}）`);
