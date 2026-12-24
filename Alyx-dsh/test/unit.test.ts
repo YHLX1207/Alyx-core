@@ -11,6 +11,26 @@ import { buildCapsule } from "../src/capsule.ts";
 import { deriveParams, loadTraits } from "../src/traits.ts";
 import { loadAffect, saveAffect, makeAffect, decayAffect, appraisalFromText, appraiseAffect } from "../src/affect.ts";
 import { classifyTarget, inspectBash } from "../src/store.ts";
+import {
+  DEFAULT_BACKGROUND_CONFIG,
+  buildWakeBriefing,
+  canAutoWorkbench,
+  computeNextTick,
+  isQuietTime,
+  listInbox,
+  markInboxRead,
+  recordAutoWorkbench,
+  recordTick,
+  saveBackgroundConfig,
+  writeInboxMessage,
+} from "../src/background.ts";
+import {
+  activeWorkbenches,
+  createWorkbenchRecord,
+  getWorkbench,
+  listWorkbenches,
+  updateWorkbenchRecord,
+} from "../src/workbench.ts";
 
 const SEED = path.resolve(import.meta.dir, "../persona-seed");
 let proj = "";
@@ -102,6 +122,60 @@ describe("Alyx-core（DSH 验证轨）核心不变量", () => {
     expect(inspectBash(home, "echo x >> .alyx/SOUL.md", proj).blocked).toBe(true);
     expect(inspectBash(home, "Set-Content .alyx/RULES.md x", proj).blocked).toBe(true);
     expect(inspectBash(home, "cat .alyx/RULES.md", proj).blocked).toBe(false);
+  });
+
+  test("后台思考：免打扰跨午夜、心跳顺延与每日预算", () => {
+    const cfg = { ...DEFAULT_BACKGROUND_CONFIG, quietStart: "23:30", quietEnd: "07:30", intervalMinutes: 30, maxTicksPerDay: 2 };
+    expect(isQuietTime(cfg, new Date(2026, 11, 24, 23, 45))).toBe(true);
+    expect(isQuietTime(cfg, new Date(2026, 11, 25, 2, 0))).toBe(true);
+    expect(isQuietTime(cfg, new Date(2026, 11, 24, 22, 0))).toBe(false);
+    const next = computeNextTick(cfg, new Date(2026, 11, 24, 23, 20));
+    expect(next.getHours()).toBe(7);
+    expect(next.getMinutes()).toBe(30);
+    expect(next.getDate()).toBe(25);
+    saveBackgroundConfig(home, cfg);
+    const at = new Date(2026, 11, 24, 10, 0);
+    recordTick(home, cfg, at);
+    expect(canAutoWorkbench(home, cfg, at)).toBe(true);
+    recordAutoWorkbench(home, at);
+    expect(canAutoWorkbench(home, cfg, at)).toBe(true);
+    recordTick(home, cfg, at);
+    const third = recordTick(home, cfg, at);
+    expect(third.ticks).toBe(3);
+    const afterCap = computeNextTick(cfg, at, { ...third, ticks: 2 });
+    expect(afterCap.getDate()).toBe(25);
+    expect(afterCap.getHours()).toBe(0);
+  });
+
+  test("后台收件箱：免打扰期间安静完成的工作进入醒来简报，已读后移出", () => {
+    const quietTime = new Date(2026, 11, 25, 2, 0);
+    const msg = writeInboxMessage(home, { kind: "work-report", text: "凌晨整理完发布说明", workbenchId: "wb-1", now: quietTime });
+    expect(msg.quiet).toBe(true);
+    const briefing = buildWakeBriefing(home, new Date(2026, 11, 25, 8, 0));
+    expect(briefing.unread.length).toBe(1);
+    expect(briefing.quietWorkReports.length).toBe(1);
+    expect(briefing.text).toContain("凌晨整理完发布说明");
+    markInboxRead(home, msg.id);
+    expect(listInbox(home)[0].read).toBe(true);
+    expect(buildWakeBriefing(home, new Date(2026, 11, 25, 8, 5)).unread.length).toBe(0);
+  });
+
+  test("工作台账本：创建、查找、更新、活跃过滤与审计", () => {
+    const rec = createWorkbenchRecord(home, {
+      sessionId: "sess-wb-001",
+      title: "整理发布说明",
+      task: "整理本次发布的变更",
+      cwd: proj,
+      agentPreset: "standard",
+    });
+    expect(rec.id).toMatch(/^wb-/);
+    expect(getWorkbench(home, "sess-wb-001")?.id).toBe(rec.id);
+    expect(activeWorkbenches(home).length).toBe(1);
+    updateWorkbenchRecord(home, rec.id, { status: "idle" });
+    expect(listWorkbenches(home)[0].status).toBe("idle");
+    updateWorkbenchRecord(home, rec.id, { status: "closed" });
+    expect(activeWorkbenches(home).length).toBe(0);
+    expect(fs.readFileSync(path.join(home, "audit.log"), "utf8")).toContain("workbench/open");
   });
 
   test("L0 情绪衰减与输入评价更新；L1+L0 推导 temperature", () => {

@@ -10,7 +10,8 @@
     "bin",
     "persona-seed",
     "cordis.patch.yml",
-    "README.md"
+    "README.md",
+    "presets"
   ],
   "scripts": {
     "test": "bun test test/unit.test.ts",

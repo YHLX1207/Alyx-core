@@ -1,0 +1,16 @@
+# Alyx 模式 preset 声明（以独立 patch 层安装；不要和旧的全局 alyx-persona 行同时启用）
+# 用法：把本文件加入 profile 的 cordis.patch.yml 或作为 --patch 覆盖层，
+# 并在 DSH Web 选择「爱丽丝 / Alyx」模式。preset 锁定后仅影响新建会话。
+- insert:
+    - id: preset-alyx
+      name: '@deepseek-ai/dsh-agent-preset'
+      config:
+        id: alyx
+        name: 爱丽丝 / Alyx
+        description: 寄宿在 DSH 中的 Alyx 数字人格模式（唯一主会话，无 subagent，工作台会话协作）
+        order: 3
+        plugins:
+          - id: alyx-persona
+            name: './src/dsh-plugin.ts'
+          - id: alyx-control
+            name: './src/alyx-control.ts'
