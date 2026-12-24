@@ -10,6 +10,7 @@ import { appraisalFromText, appraiseAffect, loadAffect, saveAffect } from "./aff
 import { deriveParams, loadTraits } from "./traits.ts";
 import { buildCapsule } from "./capsule.ts";
 import { startTopPProxy, type TopPProxy } from "./top-p-proxy.ts";
+import { registerControlTools } from "./alyx-control.ts";
 
 export const name = "alyx-core-dsh";
 export const inject = ["systemPrompt", "tools"];
@@ -251,6 +252,9 @@ export async function apply(ctx: Context, config: Config = {}) {
   );
 
   // 3) 工具守卫：受保护人格文件禁止被 write/edit/apply_patch/bash 直接改写
+  // 工作台控制与后台状态工具：无 sessionController 时调用会明确报不可用
+  registerControlTools(ctx as any, home);
+
   ctx.tools.guard((exec: any) => {
     const toolName = String(exec?.name ?? "");
     const args = (exec?.arguments ?? {}) as any;

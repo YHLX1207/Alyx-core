@@ -68,9 +68,13 @@ const toolOutput = {
 export function apply(ctx: Context, config: Config = {}) {
   const home = alyxHome(config.home || process.env.ALYX_HOME || path.join(process.cwd(), ".alyx-dsh"));
   ensureHome(home);
-  const controller = () => controllerOf(ctx as any);
+  registerControlTools(ctx as any, home);
+}
+
+export function registerControlTools(ctx: any, home: string) {
+  const controller = () => controllerOf(ctx);
   const cwdOf = (exec: any, explicit?: string) =>
-    explicit || str(exec?.agent?.cwd || exec?.cwd) || process.cwd();
+    explicit || str(exec?.agent?.session?.header?.cwd || exec?.agent?.cwd || exec?.cwd) || process.cwd();
 
   const requireController = () => {
     const c = controller();
@@ -110,12 +114,15 @@ export function apply(ctx: Context, config: Config = {}) {
           status: "running",
         });
         try {
-          await c.prompt({
-            requestId: `alyx-wb-${crypto.randomUUID()}`,
-            sessionId,
-            mode: "queue",
-            content: [{ type: "text", text: String(args.task) }],
-          });
+          await c.prompt(
+            {
+              requestId: `alyx-wb-${crypto.randomUUID()}`,
+              sessionId,
+              mode: "queue",
+              content: [{ type: "text", text: String(args.task) }],
+            },
+            new AbortController().signal,
+          );
         } catch (e: any) {
           updateWorkbenchRecord(home, rec.id, { status: "failed", lastError: String(e?.message ?? e) });
           throw e;
@@ -138,12 +145,15 @@ export function apply(ctx: Context, config: Config = {}) {
         const rec = getWorkbench(home, args.id);
         if (!rec) throw new Error(`未找到工作台：${args.id}`);
         const c = requireController();
-        await c.prompt({
-          requestId: `alyx-wb-${crypto.randomUUID()}`,
-          sessionId: rec.sessionId,
-          mode: "queue",
-          content: [{ type: "text", text: String(args.message) }],
-        });
+        await c.prompt(
+          {
+            requestId: `alyx-wb-${crypto.randomUUID()}`,
+            sessionId: rec.sessionId,
+            mode: "queue",
+            content: [{ type: "text", text: String(args.message) }],
+          },
+          new AbortController().signal,
+        );
         const updated = updateWorkbenchRecord(home, rec.id, { status: "running", lastError: "" }) ?? rec;
         return output("已投递到工作台：", updated);
       },
