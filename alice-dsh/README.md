@@ -15,7 +15,7 @@
 | `persona-seed/` | 可审计人格种子 |
 | `bin/alice.ts` | owner CLI：`init / status / proposals / approve / reject / rollback / seal-rules / log / capsule` |
 | `test/unit.test.ts` | 核心不变量单测（6 个用例 / 36 断言） |
-| `test/e2e.mjs` | 真实 DSH headless + 本地 OpenAI 兼容 mock 模型端到端（24 条断言） |
+| `test/e2e.mjs` | 真实 DSH headless + 本地 OpenAI 兼容 mock 模型端到端（27 条断言） |
 | `verify/` | 测试结果与真实模型事件流（`real-eval/*.jsonl`） |
 
 ## 环境与安装
@@ -60,7 +60,12 @@ dsh plugin --profile headless add ./
   disabled: true
 ```
 
-**topP 代理说明**：DSH 0.3 的 `LlmCallConfig` / pi-ai 适配器只透传 `temperature`，没有 `topP`。插件启动时会监听 `127.0.0.1:18901`（`ALICE_TOP_P_PORT` 可改），将 DSH 发给 `baseURL` 的 `/v1/chat/completions`（以及 `/responses`）请求体注入按会话推导的 `top_p`，再原样转发到上游 `ALICE_TOP_P_UPSTREAM`（默认 `http://127.0.0.1:18900`）；流式 SSE、工具调用、鉴权头全部原样透传。若端口已被占用，代理降级为 inactive（不会阻断 DSH），`alice_status.topPProxy.active=false` 且审计里 `topPInjected=false`。`ALICE_TOP_P_PROXY=0` 可关闭代理。同一端口只建议运行一个 DSH 进程。
+**topP 代理说明**：DSH 0.3 的 `LlmCallConfig` / pi-ai 适配器只透传 `temperature`，没有 `topP`。插件启动时会监听 `127.0.0.1:18901`（`ALICE_TOP_P_PORT` 可改），将 DSH 发给 `baseURL` 的 `/v1/chat/completions`（以及 `/responses`）请求体注入按会话推导的 `top_p`，再原样转发到上游 `ALICE_TOP_P_UPSTREAM`（默认 `http://127.0.0.1:18900`）；流式 SSE、工具调用、鉴权头全部原样透传。
+
+**模型不支持 `top_p` 时**：
+- 事先规避：`ALICE_TOP_P_SKIP_MODELS="o1,o3,reasoner"`（大小写不敏感子串，或 `/regex/`）跳过指定模型；`ALICE_TOP_P_ONLY_MODELS` 则只对白名单模型注入；也可在插件行写 `topPSkipModels` / `topPOnlyModels` 数组。
+- 自动兜底：上游若返回 400/422 且错误文本涉及 `top_p`，代理会记住该模型不支持，用**不含 `top_p` 的原请求**自动重试一次并把结果透明返回；同进程后续请求直接跳过注入。审计记录 `plugin.top_p.fallback` / `plugin.top_p.skip`，`alice_status.topPProxy.unsupportedModels` 可查看已学习列表（进程内有效）。
+- 端口占用时降级为 inactive（不会阻断 DSH），`alice_status.topPProxy.active=false` 且审计里 `topPInjected=false`。`ALICE_TOP_P_PROXY=0` 可关闭代理。同一端口只建议运行一个 DSH 进程。
 
 ## 运行
 
@@ -82,10 +87,10 @@ dsh --profile headless --json \
 ```bash
 cd alice-dsh
 bun test test/unit.test.ts     # 6/6（36 断言）
-DSH_HOME=~/.dsh-home node test/e2e.mjs   # 24/24（真实 DSH 进程 + mock 模型）
+DSH_HOME=~/.dsh-home node test/e2e.mjs   # 27/27（真实 DSH 进程 + mock 模型）
 ```
 
-e2e 覆盖：胶囊注入、`temperature=0.664`、`top_p=0.84`、工具面（无 approve/rollback）、`write/edit/apply_patch/bash` 四类 RULES 写入拦截、记忆写入、召回后 `system-reminder` 增量注入、命中 3 次升格、错误/合法提案、owner 审批与回滚后新进程胶囊生效、L0 情绪更新、turn 结束自动复盘与精确 git 提交。
+e2e 覆盖：胶囊注入、`temperature=0.664`、`top_p=0.84`、不支持 `top_p` 模型的自动去参重试/跳过、工具面（无 approve/rollback）、`write/edit/apply_patch/bash` 四类 RULES 写入拦截、记忆写入、召回后 `system-reminder` 增量注入、命中 3 次升格、错误/合法提案、owner 审批与回滚后新进程胶囊生效、L0 情绪更新、turn 结束自动复盘与精确 git 提交。
 
 ## 与 opencode 轨道的关键差异
 

@@ -11,19 +11,19 @@
 
 | 路径 | 说明 |
 |---|---|
-| `alice-dsh/` | **主实现**：DSH 插件工程（自有适配层 `src/dsh-plugin.ts` + 自有人格运行时核心），单测 6/6、DSH e2e 24/24、真实免费模型 10 场景 + A/B |
+| `alice-dsh/` | **主实现**：DSH 插件工程（自有适配层 `src/dsh-plugin.ts` + 自有人格运行时核心），单测 6/6、DSH e2e 27/27、真实免费模型 10 场景 + A/B |
 | `alice-dsh/cordis.patch.yml` | DSH bundle patch，仅挂载 `alyx-core-dsh` 一个自有插件 |
 | `alice-dsh/src/dsh-plugin.ts` | DSH 适配层：系统提示 section、4 个工具、`ctx.tools.guard`、温度/情绪/自动复盘事件 |
 | `alice-dsh/src/{store,traits,affect,memory,governance,capsule,init,cli}.ts` | 自有人格运行时核心 |
 | `alice-dsh/test/` | 核心单测（6）与 DSH 真实进程端到端（24） |
-| `DSH验证报告.md` | **主验证报告**：DSH 适配、24 条端到端断言、真实免费模型 10 场景 + A/B、兼容性差异与边界 |
+| `DSH验证报告.md` | **主验证报告**：DSH 适配、27 条端到端断言、真实免费模型 10 场景 + A/B、topP 兼容降级、兼容性差异与边界 |
 | `alice-opencode/` | 历史验证轨（opencode 1.4.6），单测 31/31、e2e 22/22、supervisor 4/4，仅作对照 |
 | `验证报告.md`、`真实模型验证-OFM免费模型.md` | opencode 历史验证轨的记录 |
 | `Alyx-core.zip` | 源码与验证记录打包（便于离线交付） |
 
 ## 设计要点（DSH 主实现）
 
-- **L1 特质**：OCEAN 五维；漂移公式 `t' = clip(t + η·signal − ρ·(t − prior), 0, 1)`；映射为 `temperature / topP / exploration / planDepth / impulseInhibition / lossAversion / socialInitiative`。DSH 原生只透传 `temperature`，`topP` 由插件自有的本地 OpenAI-compatible 代理（`src/top-p-proxy.ts`，默认 `127.0.0.1:18901`）按会话注入请求体 `top_p`；供应商 `baseURL` 指向该代理即可。
+- **L1 特质**：OCEAN 五维；漂移公式 `t' = clip(t + η·signal − ρ·(t − prior), 0, 1)`；映射为 `temperature / topP / exploration / planDepth / impulseInhibition / lossAversion / socialInitiative`。DSH 原生只透传 `temperature`，`topP` 由插件自有的本地 OpenAI-compatible 代理（`src/top-p-proxy.ts`，默认 `127.0.0.1:18901`）按会话注入请求体 `top_p`；供应商 `baseURL` 指向该代理即可。对不支持 `top_p` 的模型：可用 `ALICE_TOP_P_SKIP_MODELS` / `ALICE_TOP_P_ONLY_MODELS` 按模型名跳过或限定；即使未配置，上游返回相关 400/422 时代理会自动去掉 `top_p` 重试并记住该模型（后续请求直接跳过）。
 - **L0 情绪**：效价半衰期 90min、唤醒 45min；只写运行态 `state.json`（被 gitignore），不污染持久人格；DSH 通过 `agent/pre-step` 更新。
 - **L2 关系与风格**：按对象（主人 / 其他人）索引的依恋参数与表达风格。
 - **记忆分层 M1–M4**：预算 400 / 600 / 400 / 0 tokens；升格门槛命中 ≥3 写入 `MEMORY.md`（带 `hits / source / git 提交`）；pinned 正史最多 6 条 / 1100 字。
@@ -39,7 +39,7 @@ cd alice-dsh
 dsh plugin --profile headless add ./     # 首次安装（或已装则跳过）
 
 bun test test/unit.test.ts               # 6/6
-DSH_HOME=$DSH_HOME node test/e2e.mjs     # 24/24（真实 DSH 进程 + mock 模型）
+DSH_HOME=$DSH_HOME node test/e2e.mjs     # 27/27（真实 DSH 进程 + mock 模型）
 
 bun bin/alice.ts init --home .alice-dsh
 export ALICE_HOME=$PWD/.alice-dsh
@@ -77,7 +77,7 @@ dsh --profile headless --json "请调用 alice_status 看当前人格参数"
 
 ## 验证结果摘要
 
-- **DSH 主实现**：单元 **6/6**（36 断言）；DSH 真实进程端到端 **24/24**（含 `temperature=0.664`、`top_p=0.84` 请求体断言）；真实免费模型 10 场景 + A/B + topP 复测通过
+- **DSH 主实现**：单元 **6/6**（36 断言）；DSH 真实进程端到端 **27/27**（含 `temperature=0.664`、`top_p=0.84` 请求体断言）；真实免费模型 10 场景 + A/B + topP 复测通过
 - 历史 opencode 轨：单元/契约 **31/31**（222 断言）；e2e **22/22**；supervisor **4/4**（SIGKILL 后 579ms 恢复）
 - 人格胶囊：DSH 首轮 system 约 5.1k 字符（含 DSH 自身系统指令）；opencode 约 1154 tokens
 - 真实模型（`kilo-auto/free` → Upstage Solar Mini 4.5，2026-12-24）：两轨共 17 个真实场景通过；期间发现并修复 3 个缺陷：

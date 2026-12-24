@@ -41,6 +41,25 @@ const server = http.createServer((req, res) => {
     } catch {}
     const hasTools = Array.isArray(body.tools) && body.tools.length > 0;
     const script = loadScript();
+    // 模拟“不支持 top_p 的模型”：收到 top_p 就返回 400，且不消费脚本 step
+    if (String(body.model || "").includes("no-top-p") && body.top_p !== undefined) {
+      fs.appendFileSync(
+        LOG,
+        JSON.stringify({
+          ts: new Date().toISOString(),
+          scenario: script.scenario,
+          cursor,
+          main: hasTools,
+          model: body.model,
+          temperature: body.temperature,
+          top_p: body.top_p,
+          rejected: true,
+        }) + "\n",
+      );
+      res.writeHead(400, { "content-type": "application/json" });
+      res.end(JSON.stringify({ error: { message: "Unsupported parameter: 'top_p' is not supported by this model.", type: "invalid_request_error", param: "top_p", code: "unsupported_parameter" } }));
+      return;
+    }
     let step;
     if (!hasTools) {
       step = { type: "text", text: "E2E_TITLE" };

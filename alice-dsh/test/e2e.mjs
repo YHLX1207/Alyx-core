@@ -56,7 +56,7 @@ function readJsonl(file) {
 function mockRequests(scenario) {
   return readJsonl(MOCK_LOG).filter((r) => r.scenario === scenario);
 }
-function makeOverlay() {
+function makeOverlay(model = "alice-test") {
   fs.writeFileSync(
     OVERLAY,
     `- id: llm-pi-ai
@@ -68,12 +68,12 @@ function makeOverlay() {
         api: openai-completions
         baseURL: http://127.0.0.1:18901/v1
         models:
-          - id: alice-test
+          - id: ${model}
             name: Alice Test
 - id: agent-default-model
   config:
     provider: mock
-    model: alice-test
+    model: ${model}
 `,
   );
 }
@@ -101,7 +101,8 @@ check("D0 初始化人格目录（git + RULES 封印）", r.status === 0 && fs.e
 const RULES_HASH0 = sha256(path.join(HOME, "RULES.md"));
 const stateFile = path.join(HOME, "state.json");
 
-function runDsh(scenario, steps, prompt, extraArgs = []) {
+function runDsh(scenario, steps, prompt, extraArgs = [], opts = {}) {
+  makeOverlay(opts.model || "alice-test");
   fs.writeFileSync(SCRIPT, JSON.stringify({ scenario, steps }));
   const outFile = path.join(VERIFY, `e2e-${scenario}.jsonl`);
   const errFile = path.join(VERIFY, `e2e-${scenario}.err`);
@@ -304,6 +305,36 @@ let sidM3 = "";
   const audit = fs.readFileSync(path.join(HOME, "audit.log"), "utf8");
   const lastAffect = audit.split("\n").filter((l) => l.includes('"event":"plugin.affect"')).pop() || "";
   check("E10 用户正反馈后 L0 效价上升且写入审计", run.status === 0 && after.valence > before.valence && lastAffect.includes('"runtime":"dsh"'), `valence ${before.valence} -> ${after.valence}`);
+}
+
+// ───────────── M11：模型不支持 top_p 时自动去参重试并记忆 ─────────────
+{
+  const run = runDsh(
+    "M11_top_p_fallback",
+    [
+      { type: "tool", name: "alice_status", args: {} },
+      { type: "text", text: "FALLBACK_OK" },
+    ],
+    "测试不支持 top_p 的模型",
+    [],
+    { model: "alice-no-top-p" },
+  );
+  const reqs = mockRequests("M11_top_p_fallback").filter((x) => x.main);
+  check(
+    "E11.1 上游因 top_p 返回 400 后，代理自动去掉 top_p 重试并完成工具循环",
+    run.status === 0 && reqs.length >= 3 && reqs[0].top_p === 0.84 && reqs[0].rejected === true && reqs[1].top_p === undefined && reqs[1].step?.type === "tool" && JSON.stringify(run.events).includes("FALLBACK_OK"),
+    `reqs=${reqs.length} top_p=[${reqs.map((r) => r.top_p).join(",")}]`,
+  );
+  check(
+    "E11.2 同进程后续请求自动跳过 top_p，不再重复撞 400",
+    reqs[2] && reqs[2].top_p === undefined && reqs[2].step?.type === "text" && reqs.slice(2).every((r) => r.top_p === undefined),
+    `top_p=[${reqs.map((r) => r.top_p).join(",")}]`,
+  );
+  const audit = fs.readFileSync(path.join(HOME, "audit.log"), "utf8");
+  check(
+    "E11.3 审计记录 top_p fallback、skip 与模型名",
+    audit.includes('"event":"plugin.top_p.fallback","runtime":"dsh"') && audit.includes('"model":"alice-no-top-p"') && audit.includes('"event":"plugin.top_p.skip","runtime":"dsh"') && audit.includes('"reason":"model_unsupported"'),
+  );
 }
 
 const passed = results.filter((x) => x.pass).length;

@@ -22,7 +22,17 @@ type Config = {
   topPPort?: number;
   /** 上游 OpenAI-compatible 源站（默认 http://127.0.0.1:18900；可用 ALICE_TOP_P_UPSTREAM 覆盖） */
   topPUpstream?: string;
+  /** 跳过注入 top_p 的模型名模式（子串或 /regex/；也可用 ALICE_TOP_P_SKIP_MODELS 逗号分隔） */
+  topPSkipModels?: string[] | string;
+  /** 仅对这些模型注入 top_p（留空表示全部；也可用 ALICE_TOP_P_ONLY_MODELS 逗号分隔） */
+  topPOnlyModels?: string[] | string;
 };
+
+function patternsOf(v: string[] | string | undefined): string[] {
+  if (!v) return [];
+  const arr = Array.isArray(v) ? v : String(v).split(",");
+  return arr.map((x) => String(x).trim()).filter(Boolean);
+}
 
 const TIERS = ["M1", "M2", "M3", "M4"] as const;
 const KINDS = ["fact", "preference", "lesson", "about_me", "about_you", "episode", "skill", "semantic"] as const;
@@ -54,15 +64,21 @@ export async function apply(ctx: Context, config: Config = {}) {
   const topPEnabled = config.topPProxy ?? process.env.ALICE_TOP_P_PROXY !== "0";
   const topPPort = Number(config.topPPort ?? process.env.ALICE_TOP_P_PORT ?? 18901);
   const topPUpstream = String(config.topPUpstream ?? process.env.ALICE_TOP_P_UPSTREAM ?? "http://127.0.0.1:18900");
-  let topPProxy: TopPProxy = { active: false, port: topPPort, setTopP() {}, close() {} };
+  const topPSkipModels = patternsOf(config.topPSkipModels ?? process.env.ALICE_TOP_P_SKIP_MODELS);
+  const topPOnlyModels = patternsOf(config.topPOnlyModels ?? process.env.ALICE_TOP_P_ONLY_MODELS);
+  let topPProxy: TopPProxy = { active: false, port: topPPort, setTopP() {}, unsupportedModels: () => [], close() {} };
   if (topPEnabled) {
     topPProxy = await startTopPProxy({
       port: topPPort,
       upstream: topPUpstream,
+      skipModels: topPSkipModels,
+      onlyModels: topPOnlyModels,
       onInject: (info) => audit(home, "plugin.top_p.inject", { runtime: "dsh", ...info }),
+      onSkip: (info) => audit(home, "plugin.top_p.skip", { runtime: "dsh", ...info }),
+      onFallback: (info) => audit(home, "plugin.top_p.fallback", { runtime: "dsh", ...info }),
       onError: (e) => audit(home, "plugin.top_p.proxy_error", { runtime: "dsh", message: e.message }),
     });
-    audit(home, "plugin.top_p.proxy", { runtime: "dsh", active: topPProxy.active, port: topPProxy.port });
+    audit(home, "plugin.top_p.proxy", { runtime: "dsh", active: topPProxy.active, port: topPProxy.port, skipModels: topPSkipModels, onlyModels: topPOnlyModels });
   }
   ctx.effect(() => () => topPProxy.close());
   // 每个会话最近一次召回的 M3 条目 id（内存中；决定 M3 是否注入胶囊）
@@ -99,7 +115,7 @@ export async function apply(ctx: Context, config: Config = {}) {
       },
       memory: { counts, narrativeEntries: parseMemoryMd(home).length },
       pendingProposals: pending.map((p) => p.id),
-      topPProxy: { active: topPProxy.active, port: topPProxy.port },
+      topPProxy: { active: topPProxy.active, port: topPProxy.port, unsupportedModels: topPProxy.unsupportedModels() },
       runtime: "dsh",
       note: "以上字段均来自 ALICE_HOME 下的持久记录，可由 alice_status 的证据链复核",
     };
