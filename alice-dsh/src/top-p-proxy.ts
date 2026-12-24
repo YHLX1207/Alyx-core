@@ -25,6 +25,8 @@ export type TopPProxyOptions = {
   onSkip?: (info: { sessionId: string; model: string; reason: string; path: string }) => void;
   onFallback?: (info: { sessionId: string; model: string; topP: number; status: number; path: string; error: string }) => void;
   onError?: (err: Error) => void;
+  /** 上游空闲超时（毫秒），默认 120000；超时返回 504 而不是无限挂起 */
+  timeoutMs?: number;
 };
 
 function matchesModel(model: string, patterns: string[]): boolean {
@@ -51,6 +53,7 @@ export function startTopPProxy(opts: TopPProxyOptions): Promise<TopPProxy> {
   const learnedUnsupported = new Set<string>();
   const skipPatterns = (opts.skipModels ?? []).filter(Boolean);
   const onlyPatterns = (opts.onlyModels ?? []).filter(Boolean);
+  const timeoutMs = Number.isFinite(opts.timeoutMs) && (opts.timeoutMs as number) > 0 ? (opts.timeoutMs as number) : 120000;
   let upstream: URL;
   try {
     upstream = new URL(opts.upstream);
@@ -76,6 +79,11 @@ export function startTopPProxy(opts: TopPProxyOptions): Promise<TopPProxy> {
       const baseHeaders: Record<string, any> = { ...req.headers };
       delete baseHeaders["x-alice-session-id"];
       delete baseHeaders["content-length"];
+      // 入站可能是 Transfer-Encoding: chunked；转发时必须清掉，否则与新的 content-length 同时出现会被上游判 400
+      delete baseHeaders["transfer-encoding"];
+      delete baseHeaders["connection"];
+      delete baseHeaders["keep-alive"];
+      delete baseHeaders["proxy-connection"];
       baseHeaders.host = upstream.host;
 
       let sendBody = originalBody;
@@ -154,10 +162,31 @@ export function startTopPProxy(opts: TopPProxyOptions): Promise<TopPProxy> {
             upRes.pipe(res);
           },
         );
-        upReq.on("error", (err) => {
-          opts.onError?.(err);
-          if (!res.headersSent) res.writeHead(502, { "content-type": "application/json" });
-          res.end(JSON.stringify({ error: { message: `alice top-p proxy upstream error: ${err.message}`, type: "proxy_error" } }));
+        let upDone = false;
+        upReq.setTimeout(timeoutMs, () => {
+          const err: any = new Error(`upstream timeout after ${timeoutMs}ms`);
+          err.code = "ETIMEDOUT";
+          upReq.destroy(err);
+        });
+        upReq.on("error", (err: any) => {
+          if (upDone) return;
+          upDone = true;
+          opts.onError?.(err instanceof Error ? err : new Error(String(err)));
+          if (res.writableEnded || res.destroyed) return;
+          if (!res.headersSent) {
+            const status = err?.code === "ETIMEDOUT" ? 504 : 502;
+            res.writeHead(status, { "content-type": "application/json" });
+            res.end(
+              JSON.stringify({
+                error: {
+                  message: `alice top-p proxy upstream ${status === 504 ? "timeout" : "error"}: ${err?.message || String(err)}`,
+                  type: status === 504 ? "upstream_timeout" : "proxy_error",
+                },
+              }),
+            );
+          } else {
+            res.destroy();
+          }
         });
         upReq.end(bodyToSend);
       };
@@ -172,9 +201,11 @@ export function startTopPProxy(opts: TopPProxyOptions): Promise<TopPProxy> {
     const finish = (active: boolean) => {
       if (settled) return;
       settled = true;
+      const addr = server.address();
+      const actualPort = addr && typeof addr === "object" ? addr.port : opts.port;
       resolve({
         active,
-        port: opts.port,
+        port: active ? actualPort : opts.port,
         setTopP(sessionId: string, topP: number) {
           if (!Number.isFinite(topP)) return;
           const v = Math.round(Math.max(0, Math.min(1, topP)) * 10000) / 10000;

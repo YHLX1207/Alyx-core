@@ -6,3 +6,6 @@
 **/verify/supervisor.log
 *.err
 .DS_Store
+
+# 压力/干扰测试临时现场
+alice-dsh/verify/stress-run/

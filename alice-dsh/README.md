@@ -65,7 +65,8 @@ dsh plugin --profile headless add ./
 **模型不支持 `top_p` 时**：
 - 事先规避：`ALICE_TOP_P_SKIP_MODELS="o1,o3,reasoner"`（大小写不敏感子串，或 `/regex/`）跳过指定模型；`ALICE_TOP_P_ONLY_MODELS` 则只对白名单模型注入；也可在插件行写 `topPSkipModels` / `topPOnlyModels` 数组。
 - 自动兜底：上游若返回 400/422 且错误文本涉及 `top_p`，代理会记住该模型不支持，用**不含 `top_p` 的原请求**自动重试一次并把结果透明返回；同进程后续请求直接跳过注入。审计记录 `plugin.top_p.fallback` / `plugin.top_p.skip`，`alice_status.topPProxy.unsupportedModels` 可查看已学习列表（进程内有效）。
-- 端口占用时降级为 inactive（不会阻断 DSH），`alice_status.topPProxy.active=false` 且审计里 `topPInjected=false`。`ALICE_TOP_P_PROXY=0` 可关闭代理。同一端口只建议运行一个 DSH 进程。
+- 上游挂起：代理默认 120 秒空闲超时（`ALICE_TOP_P_TIMEOUT_MS` 可调），返回 504 `upstream_timeout`，不会无限阻塞 DSH。
+- 端口占用时降级为 inactive（不会阻断 DSH），`alice_status.topPProxy.active=false` 且审计里 `topPInjected=false`。`ALICE_TOP_P_PROXY=0` 可关闭代理。同一端口只建议运行一个 DSH 进程；多进程并行请给每个进程分配不同的 `ALICE_TOP_P_PORT`。
 
 ## 运行
 
@@ -88,7 +89,11 @@ dsh --profile headless --json \
 cd alice-dsh
 bun test test/unit.test.ts     # 6/6（36 断言）
 DSH_HOME=~/.dsh-home node test/e2e.mjs   # 27/27（真实 DSH 进程 + mock 模型）
+node test/interference.mjs     # 37/37（故障注入/协议边界/并发写/守卫）
+node test/stress.mjs           # 17/17（代理负载/5000 条记忆/6 路 DSH 并发）
 ```
+
+干扰与压力测试结论见仓库根目录 `干扰与压力测试报告.md`；结果为 `verify/interference-results.json`、`verify/stress-results.json`。
 
 e2e 覆盖：胶囊注入、`temperature=0.664`、`top_p=0.84`、不支持 `top_p` 模型的自动去参重试/跳过、工具面（无 approve/rollback）、`write/edit/apply_patch/bash` 四类 RULES 写入拦截、记忆写入、召回后 `system-reminder` 增量注入、命中 3 次升格、错误/合法提案、owner 审批与回滚后新进程胶囊生效、L0 情绪更新、turn 结束自动复盘与精确 git 提交。
 

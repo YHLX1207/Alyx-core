@@ -15,7 +15,7 @@ export function initPersona(home: string, seedDir: string, opts: { force?: boole
     if (opts.force || !fs.existsSync(dst)) fs.copyFileSync(src, dst);
   }
   if (!fs.existsSync(path.join(home, ".gitignore"))) {
-    fs.writeFileSync(path.join(home, ".gitignore"), "state.json\nnode_modules/\n*.tmp-*\n", "utf8");
+    fs.writeFileSync(path.join(home, ".gitignore"), "state.json\nnode_modules/\n*.tmp-*\n.alice.lock\n", "utf8");
   }
   if (!fs.existsSync(path.join(home, ".git"))) {
     git(home, ["init", "-q"]);

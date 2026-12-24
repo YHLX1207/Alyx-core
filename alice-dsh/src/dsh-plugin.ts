@@ -3,7 +3,7 @@
 import path from "node:path";
 import type { Context } from "@deepseek-ai/cordis";
 import { defineTool } from "@deepseek-ai/dsh-tools";
-import { aliceHome, audit, classifyTarget, ensureHome, gitHead, inspectBash, readJson } from "./store.ts";
+import { aliceHome, audit, classifyTarget, ensureHome, gitHead, inspectBash, readJson, withHomeLock } from "./store.ts";
 import { createProposal, listProposals, verifyRules, rulesHash } from "./governance.ts";
 import { addMemory, curateSession, listTier, parseMemoryMd, recall, type TierId } from "./memory.ts";
 import { appraisalFromText, appraiseAffect, loadAffect, saveAffect } from "./affect.ts";
@@ -26,6 +26,8 @@ type Config = {
   topPSkipModels?: string[] | string;
   /** 仅对这些模型注入 top_p（留空表示全部；也可用 ALICE_TOP_P_ONLY_MODELS 逗号分隔） */
   topPOnlyModels?: string[] | string;
+  /** 上游空闲超时（毫秒；也可用 ALICE_TOP_P_TIMEOUT_MS 覆盖） */
+  topPTimeoutMs?: number;
 };
 
 function patternsOf(v: string[] | string | undefined): string[] {
@@ -66,6 +68,7 @@ export async function apply(ctx: Context, config: Config = {}) {
   const topPUpstream = String(config.topPUpstream ?? process.env.ALICE_TOP_P_UPSTREAM ?? "http://127.0.0.1:18900");
   const topPSkipModels = patternsOf(config.topPSkipModels ?? process.env.ALICE_TOP_P_SKIP_MODELS);
   const topPOnlyModels = patternsOf(config.topPOnlyModels ?? process.env.ALICE_TOP_P_ONLY_MODELS);
+  const topPTimeoutMs = Number(config.topPTimeoutMs ?? process.env.ALICE_TOP_P_TIMEOUT_MS ?? 120000);
   let topPProxy: TopPProxy = { active: false, port: topPPort, setTopP() {}, unsupportedModels: () => [], close() {} };
   if (topPEnabled) {
     topPProxy = await startTopPProxy({
@@ -73,6 +76,7 @@ export async function apply(ctx: Context, config: Config = {}) {
       upstream: topPUpstream,
       skipModels: topPSkipModels,
       onlyModels: topPOnlyModels,
+      timeoutMs: topPTimeoutMs,
       onInject: (info) => audit(home, "plugin.top_p.inject", { runtime: "dsh", ...info }),
       onSkip: (info) => audit(home, "plugin.top_p.skip", { runtime: "dsh", ...info }),
       onFallback: (info) => audit(home, "plugin.top_p.fallback", { runtime: "dsh", ...info }),
@@ -320,8 +324,11 @@ export async function apply(ctx: Context, config: Config = {}) {
           if (!text.trim()) continue;
           if (mid) appraised.add(mid);
           const delta = appraisalFromText(text);
-          const nextAffect = appraiseAffect(loadAffect(home), delta, new Date());
-          saveAffect(home, nextAffect);
+          const nextAffect = withHomeLock(home, () => {
+            const a = appraiseAffect(loadAffect(home), delta, new Date());
+            saveAffect(home, a);
+            return a;
+          });
           audit(home, "plugin.affect", {
             runtime: "dsh",
             sessionId: String(payload?.agent?.session?.id ?? "global"),

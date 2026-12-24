@@ -1,7 +1,7 @@
 // 治理层：RULES.md 只读锚点（哈希锁定）、审批队列、git 版本与回滚
 import fs from "node:fs";
 import path from "node:path";
-import { audit, git, gitCommitAll, gitCommitPaths, gitHead, readJson, readText, sha256File, writeJson } from "./store.ts";
+import { audit, git, gitCommitAll, gitCommitPaths, gitHead, readJson, readText, sha256File, withHomeLock, writeJson } from "./store.ts";
 import { applyTraitSignal, OCEAN_KEYS, type OceanKey } from "./traits.ts";
 
 export type ProposalTarget = "bonds" | "style" | "traits" | "values";
@@ -161,6 +161,10 @@ function deepMerge(base: any, patch: any): any {
 
 /** 仅 owner CLI 调用：批准并应用提案，产生 git 提交 */
 export function approveProposal(home: string, id: string, by = "owner", now = new Date()): Proposal {
+  return withHomeLock(home, () => approveProposalUnlocked(home, id, by, now));
+}
+
+function approveProposalUnlocked(home: string, id: string, by = "owner", now = new Date()): Proposal {
   const p = getProposal(home, id);
   if (!p) throw new Error(`proposal not found: ${id}`);
   if (p.status !== "pending") throw new Error(`proposal ${id} already ${p.status}`);
@@ -201,6 +205,10 @@ export function approveProposal(home: string, id: string, by = "owner", now = ne
 }
 
 export function rejectProposal(home: string, id: string, by = "owner", now = new Date()): Proposal {
+  return withHomeLock(home, () => rejectProposalUnlocked(home, id, by, now));
+}
+
+function rejectProposalUnlocked(home: string, id: string, by = "owner", now = new Date()): Proposal {
   const p = getProposal(home, id);
   if (!p) throw new Error(`proposal not found: ${id}`);
   if (p.status !== "pending") throw new Error(`proposal ${id} already ${p.status}`);
@@ -216,6 +224,10 @@ export function rejectProposal(home: string, id: string, by = "owner", now = new
 
 /** 回滚某次提交（git revert，保留历史，可再次审计） */
 export function rollbackCommit(home: string, commit: string, by = "owner"): { ok: boolean; head: string; restored: string[] } {
+  return withHomeLock(home, () => rollbackCommitUnlocked(home, commit, by));
+}
+
+function rollbackCommitUnlocked(home: string, commit: string, by = "owner"): { ok: boolean; head: string; restored: string[] } {
   // 回滚 = 把该次提交改动的“人格数据文件”恢复到它的父提交版本，再落一个新提交；历史不重写、可继续审计。
   // audit.log 与 proposals/*.json 是只追加的账本，不参与回滚（回滚本身会记入审计）。
   const entries = git(home, ["diff-tree", "--no-commit-id", "--name-status", "-r", commit])

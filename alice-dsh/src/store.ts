@@ -23,6 +23,86 @@ export function aliceHome(projectDir: string, override?: string): string {
   return override || process.env.ALICE_HOME || path.join(projectDir, ".alice");
 }
 
+const heldHomeLocks = new Map<string, number>();
+const sleepCell = new Int32Array(new SharedArrayBuffer(4));
+
+function sleepSync(ms: number): void {
+  Atomics.wait(sleepCell, 0, 0, ms);
+}
+
+/**
+ * 人格目录级跨进程互斥锁（同步 API）。
+ * 记忆/召回/提案等是「读-改-写」以及 git 提交，多个 DSH 会话并发时必须串行，
+ * 否则会出现丢失更新或 git index.lock 冲突。同进程内可重入。
+ */
+export function withHomeLock<T>(home: string, fn: () => T, timeoutMs = 20000): T {
+  const key = path.resolve(home);
+  const held = heldHomeLocks.get(key);
+  if (held) {
+    heldHomeLocks.set(key, held + 1);
+    try {
+      return fn();
+    } finally {
+      const n = (heldHomeLocks.get(key) ?? 2) - 1;
+      if (n <= 0) heldHomeLocks.delete(key);
+      else heldHomeLocks.set(key, n);
+    }
+  }
+  fs.mkdirSync(home, { recursive: true });
+  const lockPath = path.join(home, ".alice.lock");
+  const start = Date.now();
+  let fd: number | undefined;
+  while (fd === undefined) {
+    try {
+      fd = fs.openSync(lockPath, "wx");
+      fs.writeSync(fd, `${process.pid}\n${new Date().toISOString()}\n`);
+    } catch (e: any) {
+      if (e?.code !== "EEXIST") throw e;
+      try {
+        const st = fs.statSync(lockPath);
+        // 持锁进程崩溃留下的陈旧锁（正常持锁远小于 30s）
+        if (Date.now() - st.mtimeMs > 30000) {
+          fs.rmSync(lockPath, { force: true });
+          continue;
+        }
+      } catch {
+        /* 锁刚被释放，直接重试 */
+      }
+      if (Date.now() - start > timeoutMs) throw new Error(`ALICE_LOCK_TIMEOUT: 获取人格目录写锁超时（${timeoutMs}ms）`);
+      sleepSync(8 + Math.floor(Math.random() * 12));
+    }
+  }
+  heldHomeLocks.set(key, 1);
+  try {
+    // 锁文件在持锁期间真实存在于人格目录内；确保 rollback 的 git add -A 不会把它提交进历史
+    // （旧人格目录的 .gitignore 没有这一行，因此写入本地 .git/info/exclude 兜底）
+    try {
+      const exclude = path.join(home, ".git", "info", "exclude");
+      if (fs.existsSync(path.dirname(exclude))) {
+        const cur = readText(exclude, "");
+        if (!cur.split(/\r?\n/).includes(".alice.lock")) {
+          fs.appendFileSync(exclude, (cur && !cur.endsWith("\n") ? "\n" : "") + ".alice.lock\n", "utf8");
+        }
+      }
+    } catch {
+      /* ignore */
+    }
+    return fn();
+  } finally {
+    heldHomeLocks.delete(key);
+    try {
+      fs.closeSync(fd);
+    } catch {
+      /* ignore */
+    }
+    try {
+      fs.rmSync(lockPath, { force: true });
+    } catch {
+      /* ignore */
+    }
+  }
+}
+
 export function ensureHome(home: string): void {
   for (const d of ["", "memory", "journal", "proposals", "archive"]) {
     fs.mkdirSync(path.join(home, d), { recursive: true });
@@ -45,11 +125,15 @@ export function readJson<T>(p: string, fallback: T): T {
   }
 }
 
-export function writeJson(p: string, v: unknown): void {
+export function writeText(p: string, text: string): void {
   fs.mkdirSync(path.dirname(p), { recursive: true });
-  const tmp = p + ".tmp-" + process.pid;
-  fs.writeFileSync(tmp, JSON.stringify(v, null, 2) + "\n", "utf8");
+  const tmp = `${p}.tmp-${process.pid}-${Math.random().toString(36).slice(2, 8)}`;
+  fs.writeFileSync(tmp, text, "utf8");
   fs.renameSync(tmp, p);
+}
+
+export function writeJson(p: string, v: unknown): void {
+  writeText(p, JSON.stringify(v, null, 2) + "\n");
 }
 
 export function sha256(text: string): string {

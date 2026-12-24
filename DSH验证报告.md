@@ -94,6 +94,17 @@ owner CLI 与 opencode 轨完全一致：`bun alice-dsh/bin/alice.ts init/status
 | DR10 情绪驱动 | 收到夸奖后 `valence 0.3337 → 0.693`，回复体现“开心/平静、专注度不错”，并自然提到“美式（不加糖）”，符合 L0 不写回 L1/L2 |
 | A/B 对照 | 同 prompt：基线（禁用 `alice-persona`）自称“AI 助手 lead”；人格注入后自称“爱丽丝（Alyx），只以文字在场、没有实体”，并复述诚实/温和/直接/不欺骗/不绕过审批的底线 |
 
+### 3.4 干扰测试与压力测试（2026-12-24 追加）
+
+详见独立报告 `干扰与压力测试报告.md`。摘要：
+
+| 套件 | 结果 | 关键指标 |
+|---|---|---|
+| `node test/interference.mjs` | **37/37 通过** | chunked 转发、非法 JSON、400/422/500/断连/截断/挂起/端口冲突/2 MB 大包；40 会话 200 并发 `top_p` 零串线；30 进程并发记忆零丢失；10 进程并发召回 hits 精确、升格一次；6 进程并发 approve 无 git 锁冲突；符号链接/相对路径守卫、损坏 JSONL 容错 |
+| `node test/stress.mjs` | **17/17 通过** | 1000 请求/并发 50：2167 RPS，p95 35.31 ms，0 错误；40×150 ms 慢上游总耗时 162 ms；40×128 KB 并发 p95 45 ms；5000 条记忆胶囊 p95 26.8 ms、100 次召回全部命中（p95 251 ms，含升格提交）；6 路真实 DSH 并发共享 `ALICE_HOME` 6/6 成功、记忆零丢失、6 次自动复盘提交成功 |
+
+本轮测试发现并修复 5 个缺陷：① 代理在 chunked 入站时同时带 `content-length` 导致上游 400（已清逐跳头）；② 多进程并发写记忆/召回/审批丢失更新与 git `index.lock` 冲突（新增跨进程 `withHomeLock`）；③ JSONL 中 `null` 行污染记忆列表（已过滤非法条目）；④ 记忆文件非原子写可能被并发读半写（改为临时文件 + rename）；⑤ 上游挂起无超时（新增默认 120 s 空闲超时返回 504，可用 `ALICE_TOP_P_TIMEOUT_MS` 配置）。
+
 ---
 
 ## 4. 在 DSH 上发现并处理的兼容性差异
@@ -115,7 +126,7 @@ owner CLI 与 opencode 轨完全一致：`bun alice-dsh/bin/alice.ts init/status
 **剩余边界**：
 
 - bash 守卫仍是启发式正则（变量拼接/编码执行可绕过）；DSH 场景下应叠加“ALICE_HOME 移出 workspace + 沙箱”作为兜底。
-- `state.json` 多会话并发写无锁；`estimateTokens` 为离线估算；`alice_propose` 的 patch 仍以 JSON 字符串传入（DSH 原生可吃结构化对象，后续可简化工具 schema）。
+- 多进程并发写已加人格目录级互斥锁（`withHomeLock`）；6 路并发 DSH 实测功能正确，但受 DSH 冷启动 CPU 限制（2 vCPU 上约 62 s）；`estimateTokens` 为离线估算；`alice_propose` 的 patch 仍以 JSON 字符串传入（DSH 原生可吃结构化对象，后续可简化工具 schema）。
 - 真实模型仍为单模型、单轮/少轮采样；多模型横向与 7 天纵向稳定性尚未做。
 - topP 代理依赖 provider `baseURL` 指向本机代理端口，且同一端口不建议并发多个 DSH 进程；非 OpenAI-compatible 协议不会走该代理。
 - DSH `0.3.0-rc.4` 为候选版本，`agent/request` 已 deprecated，升级到 0.4+ 需复跑验证。
@@ -129,6 +140,8 @@ cd /home/user/Doubao/chats/38461826541507330/alice-dsh
 
 bun test test/unit.test.ts               # 6/6，36 断言
 DSH_HOME=$DSH_HOME node test/e2e.mjs    # 27/27
+node test/interference.mjs               # 37/37（干扰/故障注入/并发）
+node test/stress.mjs                     # 17/17（代理/记忆/6 路 DSH 压测）
 
 bun bin/alice.ts init --home .alice-dsh
 export ALICE_HOME=$PWD/.alice-dsh

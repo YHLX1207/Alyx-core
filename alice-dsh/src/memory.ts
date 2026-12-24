@@ -4,7 +4,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
-import { audit, estimateTokens, gitCommitPaths, readText, readJson, writeJson } from "./store.ts";
+import { audit, estimateTokens, gitCommitPaths, readText, readJson, withHomeLock, writeJson, writeText } from "./store.ts";
 
 export type TierId = "M1" | "M2" | "M3" | "M4";
 
@@ -64,7 +64,11 @@ export function listTier(home: string, tier: TierId): MemItem[] {
   for (const line of raw.split("\n")) {
     if (!line.trim()) continue;
     try {
-      out.push(JSON.parse(line));
+      const it = JSON.parse(line);
+      // 跳过损坏行以及 null/数组/非对象等非法条目，避免召回或胶囊组装崩溃
+      if (it && typeof it === "object" && !Array.isArray(it) && typeof it.id === "string" && typeof it.text === "string") {
+        out.push(it as MemItem);
+      }
     } catch {
       /* skip malformed */
     }
@@ -74,11 +78,18 @@ export function listTier(home: string, tier: TierId): MemItem[] {
 
 export function saveTier(home: string, tier: TierId, items: MemItem[]): void {
   const p = tierPath(home, tier);
-  fs.mkdirSync(path.dirname(p), { recursive: true });
-  fs.writeFileSync(p, items.map((i) => JSON.stringify(i)).join("\n") + (items.length ? "\n" : ""), "utf8");
+  // 原子替换，避免并发读取（胶囊/状态/召回）在半写文件上看到截断内容
+  writeText(p, items.map((i) => JSON.stringify(i)).join("\n") + (items.length ? "\n" : ""));
 }
 
 export function addMemory(
+  home: string,
+  input: { tier: TierId; text: string; kind?: string; sessionId?: string; pinned?: boolean; now?: Date },
+): MemItem {
+  return withHomeLock(home, () => addMemoryUnlocked(home, input));
+}
+
+function addMemoryUnlocked(
   home: string,
   input: { tier: TierId; text: string; kind?: string; sessionId?: string; pinned?: boolean; now?: Date },
 ): MemItem {
@@ -216,7 +227,7 @@ export function appendToMemoryMd(
   // 插到该 section 末尾（去掉尾部空行）
   while (insertAt > idx + 1 && lines[insertAt - 1].trim() === "") insertAt--;
   lines.splice(insertAt, 0, `- ${line}`);
-  fs.writeFileSync(p, lines.join("\n").replace(/\n{3,}/g, "\n\n"), "utf8");
+  writeText(p, lines.join("\n").replace(/\n{3,}/g, "\n\n"));
 }
 
 function sectionForKind(kind?: string): (typeof MEMORY_SECTIONS)[number] {
@@ -237,6 +248,15 @@ function sectionForKind(kind?: string): (typeof MEMORY_SECTIONS)[number] {
 
 /** 升格：命中 ≥3 次 → 写入 MEMORY.md（叙事通道，带来源与命中次数）→ git 提交 */
 export function promote(
+  home: string,
+  tier: TierId,
+  item: MemItem,
+  now = new Date(),
+): { ok: boolean; commit?: string; section?: string } {
+  return withHomeLock(home, () => promoteUnlocked(home, tier, item, now));
+}
+
+function promoteUnlocked(
   home: string,
   tier: TierId,
   item: MemItem,
@@ -272,6 +292,14 @@ function queryTerms(q: string): string[] {
 export type RecallHit = { id: string; tier: TierId | "MEMORY"; text: string; score: number; hits: number; promoted?: boolean };
 
 export function recall(
+  home: string,
+  query: string,
+  opts: { k?: number; now?: Date } = {},
+): { query: string; hits: RecallHit[]; promoted: string[] } {
+  return withHomeLock(home, () => recallUnlocked(home, query, opts));
+}
+
+function recallUnlocked(
   home: string,
   query: string,
   opts: { k?: number; now?: Date } = {},
@@ -331,12 +359,16 @@ export function journalAppend(home: string, lines: string[], now = new Date()): 
   let md = readText(p, "");
   if (!md) md = `# ${day} 日笔记（不注入，仅 soul_recall 式检索可见）\n`;
   md += lines.map((l) => `- ${l}`).join("\n") + "\n";
-  fs.writeFileSync(p, md, "utf8");
+  writeText(p, md);
   return p;
 }
 
 /** 低风险自动沉淀（只碰 journal/ 与 episodes 归档标记，不碰 L1/L2/RULES） */
 export function curateSession(home: string, sessionId: string, now = new Date()): { moved: number; journal?: string; commit?: string } {
+  return withHomeLock(home, () => curateSessionUnlocked(home, sessionId, now));
+}
+
+function curateSessionUnlocked(home: string, sessionId: string, now = new Date()): { moved: number; journal?: string; commit?: string } {
   const eps = listTier(home, "M3");
   const mine = eps.filter((e) => e.sessionId === sessionId && !e.archived);
   if (mine.length === 0) return { moved: 0 };
