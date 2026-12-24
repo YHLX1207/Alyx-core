@@ -117,17 +117,48 @@ function installUniqueSessionGuard(ctx: Context, home: string): () => void {
     return p;
   };
 
-  const existingUnique = async (): Promise<UniqueSession | undefined> => {
-    const saved = getUniqueSession(home);
-    if (saved?.status !== "active" || !saved.sessionId) return undefined;
+  const discoverExistingAlyx = async (): Promise<UniqueSession | undefined> => {
+    if (typeof controller.list !== "function") return undefined;
     try {
-      await controller.resolveAgent(saved.sessionId);
+      const res = await controller.list({}, new AbortController().signal);
+      const items: any[] = Array.isArray(res?.items) ? res.items : [];
+      const matches = items
+        .filter((item) => {
+          if (!item || item.blank) return false;
+          const preset = item.projectionValues?.agentPreset ?? item.projections?.values?.agentPreset;
+          return preset === "alyx";
+        })
+        .sort((a, b) => Number(b.updatedAt ?? 0) - Number(a.updatedAt ?? 0));
+      const found = matches[0];
+      if (!found?.sessionId) return undefined;
+      const saved = saveUniqueSession(home, {
+        sessionId: String(found.sessionId),
+        cwd: found.cwd ? String(found.cwd) : undefined,
+      });
+      audit(home, "session.unique.discover", { sessionId: saved.sessionId, cwd: saved.cwd ?? "" });
       return saved;
     } catch (e: any) {
-      audit(home, "session.unique.missing", { sessionId: saved.sessionId, reason: String(e?.message ?? e) });
+      audit(home, "session.unique.discover.error", { reason: String(e?.message ?? e) });
       return undefined;
     }
   };
+
+  const existingUnique = async (): Promise<UniqueSession | undefined> => {
+    const saved = getUniqueSession(home);
+    if (saved?.status === "active" && saved.sessionId) {
+      try {
+        await controller.resolveAgent(saved.sessionId);
+        return saved;
+      } catch (e: any) {
+        audit(home, "session.unique.missing", { sessionId: saved.sessionId, reason: String(e?.message ?? e) });
+      }
+    }
+    // 客户端自动跳回旧会话时不会再走服务端 select，因此宿主需从已有会话中恢复唯一会话记录。
+    return discoverExistingAlyx();
+  };
+
+  // 插件启动时即尝试恢复唯一会话记录，避免后台未读在首次 select 前失去目标。
+  void existingUnique();
 
   controller.create = (request: any) => {
     if (request?.agentPreset !== "alyx") return originalCreate(request);

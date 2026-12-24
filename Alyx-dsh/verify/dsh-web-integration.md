@@ -35,3 +35,24 @@
 ### 仍受限
 - 服务端只能拦截第二个 Alyx 会话并给出提示，无法主动把浏览器切回原会话；自动跳回需要 DSH 客户端插件。
 - DSH 原生只有未读徽标/状态表，没有系统级桌面通知接口；当前通知桥接止于真实未读徽标与醒来简报。
+
+## 第三轮联调（自有 Web 客户端插件：自动跳回 + 桌面通知）
+
+新增完全自有的 Web 客户端插件包 `Alyx-dsh/web-client`（`alyx-web-client`），通过 `dsh.client` 的 `platform: "web"` 与 `exports["./client"]` 挂载到 DSH Web：
+
+- 功能一：包装客户端 `remote.agentPresets.select`；选择 `alyx` 预设且存在唯一 Alyx 会话时，直接 `uiWorkspace.openSession(existingId)` 跳回原会话；若宿主返回 `ALYX_UNIQUE_SESSION`，解析其中会话 id 并跳回。
+- 功能二：监听 `uiSession.sessionStatus` 的 `completionUnread`；当页面隐藏/窗口失焦、非免打扰（23:30–08:00）、通知权限已授权时，调用浏览器 `Notification` 发出「爱丽丝 · Alyx」系统通知；点击通知聚焦窗口并跳回未读的 Alyx 会话。
+- 页面底部提供「开启爱丽丝桌面通知」按钮，点击触发浏览器 `Notification.requestPermission()`。
+- 宿主 `alyx-host` 增加已有 Alyx 会话自动发现：若 `session.json` 缺失（例如客户端直接跳回旧会话未经过服务端 select），从 `sessionController.list` 中按 `projections.values.agentPreset === "alyx"` 恢复并写入 `session.json`。
+
+### 真实浏览器验证结果
+1. `dsh web` 加载 `alyx-web-client` 客户端 bundle，页面出现「开启爱丽丝桌面通知」按钮。
+2. 新建会话中选择「爱丽丝 / Alyx」：页面自动跳回唯一 Alyx 会话（标题「入队后台任务」，主视图 row `session-0f0d…`，`projectionValues.agentPreset=alyx`），未出现 `ALYX_UNIQUE_SESSION` 错误提示，审计无 `session.unique.blocked`。
+3. 宿主重启后自动从已有会话恢复唯一会话记录 `session-0f0d…` 到 `~/.alyx/home/session.json`（审计 `session.unique.discover`）。
+4. 入队后台任务 → 宿主心跳自动创建标准工作台 → 工作台完成 → 写入收件箱并调用 `sessionStatus.mark(..., {type:'unread'})`，审计 `background.notify ok:true`，侧边栏出现「未读」。
+5. 在页面主世界模拟浏览器已授权通知且窗口隐藏/失焦：客户端插件收到未读并构造 `Notification("爱丽丝 · Alyx", {body:"她有了新的后台进展，点击回到你们的会话。", tag:"alyx-background"})`。
+6. 点击该通知：主视图切换回唯一 Alyx 会话 `session-0f0d…`（标题恢复「入队后台任务」）。
+
+### 仍存在的边界
+- 浏览器完全关闭时 Web Notification 不会触发，需要 PWA Service Worker 推送或外部通知通道（飞书/邮件/Webhook）。
+- 桌面通知在页面可见且有焦点时不会弹出，只保留 DSH 侧边栏未读徽标与下次进入的醒来简报。

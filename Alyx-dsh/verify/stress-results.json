@@ -1,5 +1,5 @@
 {
-  "ts": "2026-12-24T13:38:40.849Z",
+  "ts": "2026-12-24T14:09:17.643Z",
   "total": 17,
   "passed": 17,
   "failed": 0,
@@ -7,29 +7,29 @@
     "proxyLoad": {
       "requests": 1000,
       "concurrency": 50,
-      "elapsedMs": 778,
-      "rps": 1286,
+      "elapsedMs": 465,
+      "rps": 2151,
       "ok": 1000,
       "errors": 0,
       "topPMismatch": 0,
       "latencyMs": {
         "n": 1000,
-        "p50": 30.74,
-        "p95": 62.09,
-        "p99": 293.57,
-        "max": 401.49
+        "p50": 17.39,
+        "p95": 35,
+        "p99": 205.18,
+        "max": 258.26
       },
       "rssMB": {
-        "before": 37,
-        "after": 54,
-        "delta": 18
+        "before": 36,
+        "after": 55,
+        "delta": 19
       }
     },
     "slowConcurrency": {
       "requests": 40,
       "concurrency": 40,
       "upstreamDelayMs": 150,
-      "elapsedMs": 169,
+      "elapsedMs": 162,
       "ok": 40
     },
     "largePayload": {
@@ -39,10 +39,10 @@
       "ok": 40,
       "latencyMs": {
         "n": 40,
-        "p50": 52.8,
-        "p95": 70.94,
-        "p99": 71.17,
-        "max": 71.45
+        "p50": 47.05,
+        "p95": 53.03,
+        "p99": 53.37,
+        "max": 55.26
       }
     },
     "memoryScale": {
@@ -59,10 +59,10 @@
         "rulesOk": true,
         "latencyMs": {
           "n": 100,
-          "p50": 30.46,
-          "p95": 33.03,
-          "p99": 38.11,
-          "max": 53.61
+          "p50": 26.3,
+          "p95": 29.85,
+          "p99": 33.81,
+          "max": 38.5
         }
       },
       "recall": {
@@ -71,10 +71,10 @@
         "nonEmptyRate": 1,
         "latencyMs": {
           "n": 100,
-          "p50": 26.17,
-          "p95": 265.24,
-          "p99": 276.83,
-          "max": 280.51
+          "p50": 24.36,
+          "p95": 266.61,
+          "p99": 287.79,
+          "max": 294.42
         },
         "promotedLines": 72
       },
@@ -87,20 +87,20 @@
     },
     "auditBench": {
       "lines": 3000,
-      "elapsedMs": 33,
-      "perSec": 90751,
+      "elapsedMs": 36,
+      "perSec": 84371,
       "parsed": 3000
     },
     "dshConcurrent": {
       "workers": 6,
-      "elapsedWallMs": 76252,
+      "elapsedWallMs": 78270,
       "workerMs": [
-        76252,
-        75584,
-        75056,
-        74497,
-        72051,
-        73826
+        77132,
+        78270,
+        76387,
+        77120,
+        77402,
+        72049
       ],
       "allExit0": true,
       "allFinal": true,
@@ -113,7 +113,7 @@
       "reqStats": [
         {
           "i": 0,
-          "ms": 76252,
+          "ms": 77132,
           "exit": 0,
           "main": 2,
           "topP": [
@@ -127,7 +127,7 @@
         },
         {
           "i": 1,
-          "ms": 75584,
+          "ms": 78270,
           "exit": 0,
           "main": 2,
           "topP": [
@@ -141,7 +141,7 @@
         },
         {
           "i": 2,
-          "ms": 75056,
+          "ms": 76387,
           "exit": 0,
           "main": 2,
           "topP": [
@@ -155,7 +155,7 @@
         },
         {
           "i": 3,
-          "ms": 74497,
+          "ms": 77120,
           "exit": 0,
           "main": 2,
           "topP": [
@@ -169,7 +169,7 @@
         },
         {
           "i": 4,
-          "ms": 72051,
+          "ms": 77402,
           "exit": 0,
           "main": 2,
           "topP": [
@@ -183,7 +183,7 @@
         },
         {
           "i": 5,
-          "ms": 73826,
+          "ms": 72049,
           "exit": 0,
           "main": 2,
           "topP": [
@@ -212,7 +212,7 @@
     {
       "name": "S1.3 吞吐与 p95 延迟达标",
       "pass": true,
-      "detail": "rps=1286 p50=30.74ms p95=62.09ms p99=293.57ms"
+      "detail": "rps=2151 p50=17.39ms p95=35ms p99=205.18ms"
     },
     {
       "name": "S1.4 压测期间审计日志逐条落盘",
@@ -222,27 +222,27 @@
     {
       "name": "S2.1 40 路慢上游请求真并发（非串行 40×150ms）",
       "pass": true,
-      "detail": "elapsed=169ms ok=40/40"
+      "detail": "elapsed=162ms ok=40/40"
     },
     {
       "name": "S3.1 40×128KB 并发请求全部成功",
       "pass": true,
-      "detail": "ok=40/40 p95=70.94ms"
+      "detail": "ok=40/40 p95=53.03ms"
     },
     {
       "name": "S4.1 5000 条记忆胶囊组装 100 次无错误",
       "pass": true,
-      "detail": "err= tokens=3770 p95=33.03ms"
+      "detail": "err= tokens=3770 p95=29.85ms"
     },
     {
       "name": "S4.2 5000 条记忆召回 100 次全部命中",
       "pass": true,
-      "detail": "ok=100/100 err= p50=26.17ms p95=265.24ms"
+      "detail": "ok=100/100 err= p50=24.36ms p95=266.61ms"
     },
     {
       "name": "S4.3 召回 p95 延迟 < 500ms",
       "pass": true,
-      "detail": "p95=265.24ms p99=276.83ms"
+      "detail": "p95=266.61ms p99=287.79ms"
     },
     {
       "name": "S5.1 记忆文本 4000/4001 字边界校验",
@@ -257,7 +257,7 @@
     {
       "name": "S6.1 3000 条审计写入完整可解析",
       "pass": true,
-      "detail": "elapsed=33ms parse=3000/3000"
+      "detail": "elapsed=36ms parse=3000/3000"
     },
     {
       "name": "S7.1 6 路 DSH 并发全部正常退出并完成回复",
