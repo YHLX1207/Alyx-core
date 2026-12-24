@@ -11,6 +11,7 @@ import { deriveParams, loadTraits } from "./traits.ts";
 import { buildCapsule } from "./capsule.ts";
 import { startTopPProxy, type TopPProxy } from "./top-p-proxy.ts";
 import { registerControlTools } from "./alyx-control.ts";
+import { buildWakeBriefing, markInboxRead } from "./background.ts";
 
 export const name = "alyx-core-dsh";
 export const inject = ["systemPrompt", "tools"];
@@ -90,6 +91,7 @@ export async function apply(ctx: Context, config: Config = {}) {
   const recalledBySession = new Map<string, string[]>();
   const injectedKeys = new Set<string>();
   const appraised = new Set<string>();
+  const briefingDelivered = new Map<string, Set<string>>();
 
   const statusReport = () => {
     const traits = loadTraits(home);
@@ -146,6 +148,13 @@ export async function apply(ctx: Context, config: Config = {}) {
           rulesOk: capsule.rulesOk,
           recalled: recalled.length,
         });
+      }
+      const briefing = buildWakeBriefing(home);
+      if (briefing.unread.length > 0) {
+        const ids = briefingDelivered.get(sessionId) ?? new Set<string>();
+        for (const m of briefing.unread) ids.add(m.id);
+        briefingDelivered.set(sessionId, ids);
+        return `${capsule.text}\n\n<alyx_background_briefing>\n${briefing.text}\n</alyx_background_briefing>`;
       }
       return capsule.text;
     },
@@ -321,6 +330,16 @@ export async function apply(ctx: Context, config: Config = {}) {
   ctx.on("agent/pre-step", async (payload: any, next: any) => {
     try {
       if (payload?.step === 1 && Array.isArray(payload?.messages)) {
+        // 主人发言即视为已看到当前会话：清除 DSH 手动未读徽标（read 会清 manualUnread）
+        try {
+          const status = (ctx as any).get?.("sessionStatus") ?? (ctx as any).sessionStatus;
+          const sid = String(payload?.agent?.session?.id ?? "");
+          if (sid && status?.mark) {
+            await status.mark(sid, { type: "read", throughTurn: Number.MAX_SAFE_INTEGER });
+          }
+        } catch {
+          /* 未读状态不可用不影响主流程 */
+        }
         for (const m of payload.messages) {
           const mid = String(m?.id ?? "");
           if (mid && appraised.has(mid)) continue;
@@ -355,6 +374,12 @@ export async function apply(ctx: Context, config: Config = {}) {
       if (!sid) return;
       const r = curateSession(home, sid);
       if (r.moved > 0) audit(home, "plugin.session_idle.curated", { runtime: "dsh", sessionId: sid, moved: r.moved });
+      const delivered = briefingDelivered.get(sid);
+      if (delivered?.size) {
+        for (const id of delivered) markInboxRead(home, id);
+        audit(home, "plugin.briefing.delivered", { runtime: "dsh", sessionId: sid, count: delivered.size });
+        briefingDelivered.delete(sid);
+      }
     } catch {
       /* 自动复盘失败不影响主流程 */
     }

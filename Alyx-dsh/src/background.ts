@@ -21,12 +21,12 @@ export interface BackgroundConfig {
 
 export const DEFAULT_BACKGROUND_CONFIG: BackgroundConfig = {
   enabled: true,
-  intervalMinutes: 30,
+  intervalMinutes: 45,
   quietStart: "23:30",
-  quietEnd: "07:30",
-  maxTicksPerDay: 48,
+  quietEnd: "08:00",
+  maxTicksPerDay: 32,
   maxProactiveMessagesPerDay: 8,
-  maxAutoWorkbenchesPerDay: 6,
+  maxAutoWorkbenchesPerDay: 3,
   autoWorkbench: true,
   proactiveNotifications: true,
 };
@@ -139,7 +139,7 @@ export function saveBackgroundState(home: string, state: BackgroundState): void 
 
 /** 计算下一次心跳时间；落在免打扰内时顺延到免打扰结束。 */
 export function computeNextTick(config: BackgroundConfig, at: Date, state?: BackgroundState): Date {
-  const base = new Date(at.getTime() + Math.max(1, config.intervalMinutes) * 60_000);
+  const base = new Date(at.getTime() + Math.max(0.05, config.intervalMinutes) * 60_000);
   if (!config.enabled) return base;
   if (state && state.ticks >= config.maxTicksPerDay) {
     const tomorrow = new Date(at);
@@ -221,6 +221,79 @@ export function markInboxRead(home: string, id: string): InboxMessage | undefine
     audit(home, "background/inbox-read", { id: msg.id });
     return msg;
   });
+}
+
+
+export interface BackgroundTask {
+  id: string;
+  title: string;
+  prompt: string;
+  cwd?: string;
+  acceptance?: string;
+  createdAt: string;
+  updatedAt: string;
+  status: "pending" | "running" | "done" | "failed" | "waiting";
+  workbenchId?: string;
+  result?: string;
+}
+
+interface BackgroundTaskFile {
+  version: 1;
+  items: BackgroundTask[];
+}
+
+function tasksPath(home: string): string {
+  return path.join(dir(home), "tasks.json");
+}
+
+export function listBackgroundTasks(home: string): BackgroundTask[] {
+  const data = readJson<BackgroundTaskFile>(tasksPath(home), { version: 1, items: [] });
+  return Array.isArray(data.items) ? data.items : [];
+}
+
+export function enqueueBackgroundTask(
+  home: string,
+  input: { title?: string; prompt: string; cwd?: string; acceptance?: string; now?: Date },
+): BackgroundTask {
+  const now = (input.now ?? new Date()).toISOString();
+  const task: BackgroundTask = {
+    id: `task-${crypto.randomUUID().slice(0, 8)}`,
+    title: (input.title?.trim() || input.prompt.trim().slice(0, 48) || "后台任务").slice(0, 120),
+    prompt: input.prompt,
+    cwd: input.cwd,
+    acceptance: input.acceptance,
+    createdAt: now,
+    updatedAt: now,
+    status: "pending",
+  };
+  withHomeLock(home, () => {
+    const items = listBackgroundTasks(home);
+    items.push(task);
+    writeJson(tasksPath(home), { version: 1, items } satisfies BackgroundTaskFile);
+    audit(home, "background/task-enqueue", { id: task.id, title: task.title });
+  });
+  return task;
+}
+
+export function updateBackgroundTask(
+  home: string,
+  id: string,
+  patch: Partial<Pick<BackgroundTask, "status" | "workbenchId" | "result">>,
+): BackgroundTask | undefined {
+  return withHomeLock(home, () => {
+    const items = listBackgroundTasks(home);
+    const task = items.find((t) => t.id === id);
+    if (!task) return undefined;
+    Object.assign(task, patch);
+    task.updatedAt = new Date().toISOString();
+    writeJson(tasksPath(home), { version: 1, items } satisfies BackgroundTaskFile);
+    audit(home, "background/task-update", { id: task.id, status: task.status, workbenchId: task.workbenchId });
+    return task;
+  });
+}
+
+export function nextPendingBackgroundTask(home: string): BackgroundTask | undefined {
+  return listBackgroundTasks(home).find((t) => t.status === "pending");
 }
 
 export interface WakeBriefing {

@@ -16,7 +16,11 @@ import {
   buildWakeBriefing,
   canAutoWorkbench,
   computeNextTick,
+  enqueueBackgroundTask,
   isQuietTime,
+  listBackgroundTasks,
+  nextPendingBackgroundTask,
+  updateBackgroundTask,
   listInbox,
   markInboxRead,
   recordAutoWorkbench,
@@ -145,6 +149,18 @@ describe("Alyx-core（DSH 验证轨）核心不变量", () => {
     const afterCap = computeNextTick(cfg, at, { ...third, ticks: 2 });
     expect(afterCap.getDate()).toBe(25);
     expect(afterCap.getHours()).toBe(0);
+  });
+
+  test("后台任务队列：入队、取待执行、更新状态并审计", () => {
+    const t = enqueueBackgroundTask(home, { title: "整理发布说明", prompt: "检查变更", acceptance: "列出 3 条" });
+    expect(t.status).toBe("pending");
+    expect(nextPendingBackgroundTask(home)?.id).toBe(t.id);
+    updateBackgroundTask(home, t.id, { status: "running", workbenchId: "wb-x" });
+    expect(nextPendingBackgroundTask(home)).toBeUndefined();
+    const saved = listBackgroundTasks(home);
+    expect(saved.length).toBe(1);
+    expect(saved[0].workbenchId).toBe("wb-x");
+    expect(fs.readFileSync(path.join(home, "audit.log"), "utf8")).toContain("background/task-enqueue");
   });
 
   test("后台收件箱：免打扰期间安静完成的工作进入醒来简报，已读后移出", () => {

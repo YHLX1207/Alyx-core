@@ -14,7 +14,7 @@ import {
   updateWorkbenchRecord,
   type WorkbenchRecord,
 } from "./workbench.ts";
-import { buildWakeBriefing, loadBackgroundConfig, loadBackgroundState } from "./background.ts";
+import { buildWakeBriefing, enqueueBackgroundTask, loadBackgroundConfig, loadBackgroundState } from "./background.ts";
 
 export const name = "alyx-control";
 export const inject = ["tools"];
@@ -47,7 +47,7 @@ function textFromRecords(records: unknown): string {
   };
   if (Array.isArray(records)) for (const r of records) walk(r, 0);
   else walk(records, 0);
-  const text = found.join("\n").trim();
+  const text = [...new Set(found)].join("\n").trim();
   if (text) return text.slice(0, 6000);
   try {
     return JSON.stringify(records).slice(0, 6000);
@@ -254,6 +254,29 @@ export function registerControlTools(ctx: any, home: string) {
         }
         const updated = updateWorkbenchRecord(home, rec.id, { status: "closed" });
         return output("已关闭工作台：", updated);
+      },
+    }),
+  );
+
+  register(
+    defineTool({
+      name: "alyx_background_enqueue",
+      description: "把一件适合稍后推进的任务放入后台队列；常驻心跳会在限额内自动创建标准工作台执行，完成结果进入收件箱/醒来简报。不可逆操作应在任务文本里注明等待主人确认。",
+      parameters: {
+        prompt: { type: "string", required: true, description: "交给后台工作台的完整任务说明" },
+        title: { type: "string", description: "任务标题（可选）" },
+        cwd: { type: "string", description: "工作目录（默认当前会话工作区）" },
+        acceptance: { type: "string", description: "验收条件（可选）" },
+      },
+      output: toolOutput,
+      async execute(args: any, exec: any) {
+        const task = enqueueBackgroundTask(home, {
+          prompt: String(args.prompt),
+          title: args.title,
+          cwd: args.cwd || cwdOf(exec),
+          acceptance: args.acceptance,
+        });
+        return output("已加入后台任务队列：", task);
       },
     }),
   );

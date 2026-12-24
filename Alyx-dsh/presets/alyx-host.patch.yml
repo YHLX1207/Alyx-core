@@ -1,0 +1,5 @@
+# Alyx profile 级宿主插件：唯一主会话拦截 + 后台心跳 + 自动工作台 + 未读通知桥接。
+# 安装到 DSH Web profile 的 cordis.patch.yml（与 preset-alyx 一起），只影响 Alyx 的创建路径与后台调度。
+- insert:
+    - id: alyx-host
+      name: alyx-core-dsh/alyx-host

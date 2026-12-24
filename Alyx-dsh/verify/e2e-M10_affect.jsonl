@@ -1,7 +1,7 @@
-{"type":"session","sessionId":"session-e53c67e4-dfb4-4bac-97c8-77458bf5d6b1","cwd":"/home/user/Doubao/chats/38461826541507330/Alyx-dsh/verify/e2e-run"}
+{"type":"session","sessionId":"session-9a3ea06e-74e4-448b-96a4-7a2d98433d97","cwd":"/home/user/Doubao/chats/38461826541507330/Alyx-dsh/verify/e2e-run"}
 {"type":"status","phase":"turn_start","turn":1}
 {"type":"status","phase":"step_start","turn":1,"step":1}
 {"type":"text","text":"M10_DONE"}
 {"type":"status","phase":"step_end","turn":1,"step":1,"usage":{"inputTokens":100,"outputTokens":10,"totalTokens":110}}
 {"type":"status","phase":"turn_end","turn":1,"reason":{"kind":"completed"}}
-{"type":"final","sessionId":"session-e53c67e4-dfb4-4bac-97c8-77458bf5d6b1","reason":{"kind":"completed"},"text":"M10_DONE"}
+{"type":"final","sessionId":"session-9a3ea06e-74e4-448b-96a4-7a2d98433d97","reason":{"kind":"completed"},"text":"M10_DONE"}
