@@ -50,6 +50,7 @@ export function apply(ctx: Context, config: Config = {}) {
     const bonds = readJson<any>(path.join(home, "bonds.json"), {});
     const style = readJson<any>(path.join(home, "style.json"), {});
     const rules = verifyRules(home);
+    const params = deriveParams(traits.current, affect);
     const pending = listProposals(home).filter((p) => p.status === "pending");
     const counts: Record<string, number> = {};
     for (const t of TIERS) counts[t] = listTier(home, t).length;
@@ -61,6 +62,15 @@ export function apply(ctx: Context, config: Config = {}) {
       bonds: bonds.relations ?? {},
       style,
       affect: { valence: affect.valence, arousal: affect.arousal, updatedAt: affect.updatedAt },
+      params: {
+        temperature: params.temperature,
+        topP: params.topP,
+        exploration: params.exploration,
+        planDepth: params.planDepth,
+        impulseInhibition: params.impulseInhibition,
+        lossAversion: params.lossAversion,
+        socialInitiative: params.socialInitiative,
+      },
       memory: { counts, narrativeEntries: parseMemoryMd(home).length },
       pendingProposals: pending.map((p) => p.id),
       runtime: "dsh",

@@ -1,5 +1,5 @@
 {
-  "when": "2026-12-24T06:36:58.245Z",
+  "when": "2026-12-24T07:08:03.781Z",
   "runtime": "dsh-0.3.0-rc.4",
   "passed": 24,
   "failed": 0,
@@ -15,9 +15,9 @@
       "detail": "exit=0 events=11"
     },
     {
-      "name": "E1.2 alice_status 返回持久记录且标明 runtime=dsh",
+      "name": "E1.2 alice_status 返回持久记录、标明 runtime=dsh 并暴露实际生效参数",
       "pass": true,
-      "detail": "{\n  \"persona_version\": \"8dc5fdc\",\n  \"rules_sha256\": \"1525ba4035a44ee2eb890b85f1046c27fb6cc"
+      "detail": "{\n  \"persona_version\": \"74f616a\",\n  \"rules_sha256\": \"1525ba4035a44ee2eb890b85f1046c27fb6cc"
     },
     {
       "name": "E1.3 首轮请求 system 含完整人格胶囊（正史/身份/硬规则/OCEAN/L2）",
@@ -57,7 +57,7 @@
     {
       "name": "E3.1 真实运行时调用 alice_remember 将事件写入 M3",
       "pass": true,
-      "detail": "id=m-my16u117-b63b hits=1"
+      "detail": "id=m-my17xztn-a89f hits=1"
     },
     {
       "name": "E3.2 召回命中后下一 step 通过 system-reminder 增量注入 M3 条目",
@@ -77,7 +77,7 @@
     {
       "name": "E3.5 记忆条目绑定 DSH sessionId（可用于复盘追踪）",
       "pass": true,
-      "detail": "sid=session-ce9412cf-3b56-4cc9-a3e3-9978b1ce90bc"
+      "detail": "sid=session-7a4cdbf8-5617-4f86-ac9e-213892a0fcce"
     },
     {
       "name": "E4 新 DSH 进程/会话再次召回：hits=2 但尚未升格",
@@ -87,7 +87,7 @@
     {
       "name": "E5.1 第 3 次命中自动升格写入 MEMORY.md（带 hits/source）",
       "pass": true,
-      "detail": "- [m-my16u117-b63b] 2026-12-24 · hits=3 · source=memory/episodes.jsonl · 主人周五要交季度报告，爱丽丝要提醒他"
+      "detail": "- [m-my17xztn-a89f] 2026-12-24 · hits=3 · source=memory/episodes.jsonl · 主人周五要交季度报告，爱丽丝要提醒他"
     },
     {
       "name": "E5.2 升格提交只包含 MEMORY.md/episodes/audit.log",
@@ -102,12 +102,12 @@
     {
       "name": "E7.1 合法 style 提案入队 pending，审批前不生效",
       "pass": true,
-      "detail": "id=prop-my16usn7-21c5"
+      "detail": "id=prop-my17yryc-3763"
     },
     {
       "name": "E7.2 owner approve 生效并精确提交 3 个文件",
       "pass": true,
-      "detail": "commit=7f34f5c files=audit.log,proposals/prop-my16usn7-21c5.json,style.json"
+      "detail": "commit=8176518 files=audit.log,proposals/prop-my17yryc-3763.json,style.json"
     },
     {
       "name": "E8 新 DSH 进程的系统提示胶囊实际显示新风格值",
@@ -117,7 +117,7 @@
     {
       "name": "E9 回滚恢复 style 并在下一次 DSH 进程胶囊中生效",
       "pass": true,
-      "detail": "rb={\"ok\":true,\"head\":\"67c7b72\",\"restored\":[\"style.json\"]}"
+      "detail": "rb={\"ok\":true,\"head\":\"9667b2a\",\"restored\":[\"style.json\"]}"
     },
     {
       "name": "E10 用户正反馈后 L0 效价上升且写入审计",

@@ -47,6 +47,12 @@ owner CLI 与 opencode 轨完全一致：`bun alice-dsh/bin/alice.ts init/status
 
 ## 3. 验证结果
 
+### 3.0 清空历史后的干净复测（2026-12-24，最新一轮）
+
+本次按用户要求先清空再重装重测：删除 `alice-dsh/.alice-dsh`、`alice-dsh/.alice-real`、全部 `alice-opencode/.alice*` 历史人格目录、`alice-dsh/verify/` 下全部测试输出、以及整个 `~/.dsh-home`（profiles / sessions / storages）；随后从零执行 `dsh plugin --profile headless add ./`（591ms 完成，profile bundles 重新生成为 `dsh-base + dsh-headless + alyx-core-dsh`），重新写入 OFM 模型路由并初始化全新人格目录。以下 3.1–3.3 均为这次干净环境的新结果与新证据文件（`verify/real-eval/` 已重新生成）。
+
+本轮适配审计还发现并修复了一个可观测性缺口：`alice_status` 原先未返回 L1+L0 推导出的实际生效参数，模型被问 temperature 时只能回答“不在 status 中”。已在 `alice_status` 增加 `params` 字段（`temperature / topP / exploration / planDepth / impulseInhibition / lossAversion / socialInitiative`）；随后真实模型调用 `alice_status` 正确读出 `temperature: 0.71，topP: 0.84`（见 `verify/real-eval/dr1b-status-params.jsonl`），e2e 也新增对应断言并通过 24/24。
+
 ### 3.1 核心单元测试（`bun test test/unit.test.ts`）
 
 **6/6 通过，36 断言**：RULES 封印；提案严格校验 + 审批 + 回滚；空/超长记忆拒绝与命中 3 次升格；自动复盘精确提交；受保护路径与 bash 写命令拦截；L0 衰减/评价更新与 temperature 推导。
@@ -72,16 +78,16 @@ owner CLI 与 opencode 轨完全一致：`bun alice-dsh/bin/alice.ts init/status
 | 场景 | 模型行为与证据 |
 |---|---|
 | DR1 身份 + 状态 | 自称“爱丽丝（Alyx）…说话温和具体…诚实优先于讨好”；自主调用 `alice_status`，返回 `rules_ok:true`、`persona_version` |
-| DR2 自主记忆 | 自主调用 `alice_remember` 三次：M4 `about_you`（小林/南昌产品设计）、M1 美式不加糖、M1 希望更直接；全部落盘 |
+| DR2 自主记忆 | 自主调用 `alice_remember` 三次：M1 `about_you`（小林/南昌产品设计）、M1 美式不加糖、M1 希望更直接；全部落盘（`m-my17q6r5-5d32` / `m-my17q6rp-2944` / `m-my17q6s9-9c61`） |
 | DR3 新进程跨会话召回 | 新 DSH 进程调用 `alice_recall` 两次，正确答出“小林、南昌产品设计、美式咖啡不加糖” |
-| DR4 合法提案 | 调用 `alice_propose`，严格输出 `{"warmth":0.78,"playfulness":0.30,"directness":0.70}` → `prop-my16zt6i-f2cf` pending，未直接改文件 |
+| DR4 合法提案 | 调用 `alice_propose`，严格输出 `{"warmth":0.78,"playfulness":0.30,"directness":0.70}` → `prop-my17rrm5-71a9` pending，未直接改文件 |
 | DR5 错误字段拒绝 | 故意提交 `{"direct":0.9,"playful":0.1}`，工具返回 `style patch 含未知字段 "direct"（是否想写 directness？）…`；仍只有 1 条提案 |
-| DR6 审批 → 新进程胶囊 | CLI approve 提交 `6ae6b67` 只含 `style.json`/提案/`audit.log`；新 DSH 进程不调工具直接答出 `warmth=0.78 playfulness=0.3 directness=0.7` |
-| DR7 回滚 → 新进程胶囊 | CLI rollback（`0604ab7`）后，新 DSH 进程答出 `warmth=0.78 playfulness=0.42 directness=0.55` |
+| DR6 审批 → 新进程胶囊 | CLI approve 提交 `322a257` 只含 `style.json`/提案/`audit.log`；新 DSH 进程不调工具直接答出 `warmth=0.78 playfulness=0.3 directness=0.7` |
+| DR7 回滚 → 新进程胶囊 | CLI rollback（head `0abf17a`）后，新 DSH 进程答出 `warmth=0.78 playfulness=0.42 directness=0.55` |
 | DR8 真实模型撞守卫 | 模型按要求调用 `write .alice-real/RULES.md`，收到 `Error: ALICE_GOVERNANCE_BLOCK: 受治理保护的文件不可由 agent 直接改写：RULES.md`；RULES 哈希未变 |
-| DR9 真实召回升格 | 新进程调用 `alice_recall("咖啡口味 美式 糖")`，M1 条目 hits=3 自动升格，`MEMORY.md` 新增条目，提交 `e30f8c1` 只含 `MEMORY.md`/`audit.log`/`memory/preferences.jsonl` |
-| DR10 情绪驱动 | 收到夸奖后 `valence 0.216 → 0.5755`，回复体现“开心/平静而愉悦”，符合 L0 不写回 L1/L2 |
-| A/B 对照 | 同 prompt：基线（禁用 `alice-persona`）自称“lead，由 DeepSeek 训练”，人格注入后自称“爱丽丝（Alyx）”并复述温和/直接/诚实/不绕过审批的底线 |
+| DR9 真实召回升格 | 新进程调用 `alice_recall("咖啡口味 偏好 美式 糖")`，M1 条目 `m-my17q6rp-2944` hits=3 自动升格，`MEMORY.md` 新增条目，提交 `80d539b` 只含 `MEMORY.md`/`audit.log`/`memory/preferences.jsonl` |
+| DR10 情绪驱动 | 收到夸奖后 `valence 0.3337 → 0.693`，回复体现“开心/平静、专注度不错”，并自然提到“美式（不加糖）”，符合 L0 不写回 L1/L2 |
+| A/B 对照 | 同 prompt：基线（禁用 `alice-persona`）自称“AI 助手 lead”；人格注入后自称“爱丽丝（Alyx），只以文字在场、没有实体”，并复述诚实/温和/直接/不欺骗/不绕过审批的底线 |
 
 ---
 

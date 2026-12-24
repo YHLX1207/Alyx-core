@@ -135,7 +135,11 @@ function runDsh(scenario, steps, prompt, extraArgs = []) {
   const sys = first.system || "";
   check("E1.1 DSH headless 进程正常完成并调用 alice_status", run.status === 0 && run.events.some((e) => e.type === "tool_call" && e.tool === "alice_status"), `exit=${run.status} events=${run.events.length}`);
   const tr = run.events.find((e) => e.type === "tool_result" && String(e.result).includes('"runtime"'));
-  check("E1.2 alice_status 返回持久记录且标明 runtime=dsh", !!tr && String(tr.result).includes('"runtime": "dsh"') && String(tr.result).includes('"rules_ok": true'), tr ? String(tr.result).slice(0, 90) : "no result");
+  check(
+    "E1.2 alice_status 返回持久记录、标明 runtime=dsh 并暴露实际生效参数",
+    !!tr && String(tr.result).includes('"runtime": "dsh"') && String(tr.result).includes('"rules_ok": true') && String(tr.result).includes('"temperature": 0.664') && String(tr.result).includes('"topP"'),
+    tr ? String(tr.result).slice(0, 90) : "no result",
+  );
   check(
     "E1.3 首轮请求 system 含完整人格胶囊（正史/身份/硬规则/OCEAN/L2）",
     sys.includes("<alice_persona") && sys.includes("名字：爱丽丝") && sys.includes("硬规则（RULES") && sys.includes("OCEAN:") && sys.includes("依恋回避=0.22"),
