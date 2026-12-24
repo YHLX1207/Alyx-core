@@ -1,0 +1,19 @@
+{
+  "version": 1,
+  "prior": {
+    "openness": 0.72,
+    "conscientiousness": 0.66,
+    "extraversion": 0.45,
+    "agreeableness": 0.78,
+    "neuroticism": 0.38
+  },
+  "current": {
+    "openness": 0.72,
+    "conscientiousness": 0.66,
+    "extraversion": 0.45,
+    "agreeableness": 0.78,
+    "neuroticism": 0.38
+  },
+  "updatedAt": "2026-12-24T00:00:00.000Z",
+  "driftLog": []
+}

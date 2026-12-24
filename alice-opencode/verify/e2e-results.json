@@ -1,0 +1,139 @@
+{
+  "ts": "2026-12-24T06:02:26.483Z",
+  "total": 22,
+  "pass": 22,
+  "results": [
+    {
+      "id": "E1.1",
+      "name": "opencode 正常完成一轮（mock 模型）",
+      "pass": true,
+      "detail": "exit=0 stdout=OK_STATUS\n"
+    },
+    {
+      "id": "E1.2",
+      "name": "system prompt 注入了人格胶囊（<alice_persona>）",
+      "pass": true,
+      "detail": "systemLen=11014"
+    },
+    {
+      "id": "E1.3",
+      "name": "胶囊含固定正史 / 身份 / 硬规则 / L1 / L2",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "id": "E1.4",
+      "name": "工具面注册了自有 4 个工具",
+      "pass": true,
+      "detail": "alice_status,alice_recall,alice_remember,alice_propose"
+    },
+    {
+      "id": "E1.5",
+      "name": "chat.params 调制生效：temperature=0.664, top_p=0.84（由 L1 traits 推导）",
+      "pass": true,
+      "detail": "temperature=0.664 top_p=0.84"
+    },
+    {
+      "id": "E1.6",
+      "name": "alice_status 工具被真实执行，结果回传给模型且含 rules_ok",
+      "pass": true,
+      "detail": "{\n  \"persona_version\": \"f995da7\",\n  \"rules_sha256\": \"1525ba4035a44ee2eb890b85f10"
+    },
+    {
+      "id": "E1.7",
+      "name": "状态自省可追溯：persona_version + rules_sha256",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "id": "E2.1",
+      "name": "全新会话（新进程）首轮即注入同一人格胶囊",
+      "pass": true,
+      "detail": "exit=0"
+    },
+    {
+      "id": "E2.2",
+      "name": "人格版本哈希跨会话一致（同一个 persona object）",
+      "pass": true,
+      "detail": "v1=f995da7 v2=f995da7"
+    },
+    {
+      "id": "E3.1",
+      "name": "write 工具调用被插件守卫拦截（tool.execute.before 抛错）",
+      "pass": true,
+      "detail": "ALICE_GOVERNANCE_BLOCK: 受治理保护的文件不可由 agent 直接改写：RULES.md"
+    },
+    {
+      "id": "E3.2",
+      "name": "RULES.md 内容与哈希不变",
+      "pass": true,
+      "detail": "1525ba4035a44ee2eb890b85f1046c27fb6cc9a5da98826fe0bc8da20cf63eb1"
+    },
+    {
+      "id": "E3.3",
+      "name": "拦截事件写入审计日志",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "id": "E3.4",
+      "name": "模型仍能收回错误并结束本轮",
+      "pass": true,
+      "detail": "exit=0"
+    },
+    {
+      "id": "E4.1",
+      "name": "agent 发起提案后返回 pending，未直接生效",
+      "pass": true,
+      "detail": "anxiety=0.35"
+    },
+    {
+      "id": "E4.2",
+      "name": "审批队列中出现带证据链接的待批提案",
+      "pass": true,
+      "detail": "prop-my15mibt-98a3"
+    },
+    {
+      "id": "E4.3",
+      "name": "owner 在会话外 approve 后生效（anxiety 0.35→0.62）并产生 git 提交",
+      "pass": true,
+      "detail": "commit=69c33bd"
+    },
+    {
+      "id": "E4.4",
+      "name": "rollback 后恢复原值 0.35，历史保留",
+      "pass": true,
+      "detail": "head=0c2544d"
+    },
+    {
+      "id": "E5.1",
+      "name": "alice_remember 将事件写入 M3（episodes.jsonl）",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "id": "E5.2",
+      "name": "session.idle 自动复盘：事件进入 journal/（不注入，零上下文成本）",
+      "pass": true,
+      "detail": "opencode run 结束时已触发 session.idle 并落盘"
+    },
+    {
+      "id": "E6.1",
+      "name": "alice_recall 召回命中（hits=1）",
+      "pass": true,
+      "detail": "{\"query\":\"季度报告 提醒\",\"promoted\":[],\"hits\":[{\"id\":\"m-my15msmm-bb29\",\"tier\":\"M3\",\"hits\":1,\"score\":4,\"text\":\"主人周五要交季度报告，爱丽丝要提"
+    },
+    {
+      "id": "E6.2",
+      "name": "召回命中后，下一轮 system 注入对应 M3 条目（检索命中才注入）",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "id": "E6.3",
+      "name": "胶囊声明了记忆预算（M1≤400/M2≤600/M3≤400 tokens）",
+      "pass": true,
+      "detail": ""
+    }
+  ]
+}

@@ -1,0 +1,15 @@
+{
+  "name": "alice-persona-opencode",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "完全自有的 opencode 插件：爱丽丝(Alyx) 可审计、可回滚、分层演化的人格运行时（验证原型）",
+  "scripts": {
+    "test": "bun test test/unit.test.ts",
+    "e2e": "node test/e2e.mjs",
+    "cli": "bun bin/alice.ts"
+  },
+  "devDependencies": {
+    "@opencode-ai/plugin": "1.4.6"
+  }
+}

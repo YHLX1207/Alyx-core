@@ -1,0 +1,29 @@
+{
+  "ts": "2026-12-24T05:31:55.483Z",
+  "results": [
+    {
+      "id": "S1",
+      "name": "守护器拉起子进程并就绪",
+      "pass": true,
+      "detail": "92ms"
+    },
+    {
+      "id": "S2",
+      "name": "子进程被 SIGKILL 后自动重启并恢复健康",
+      "pass": true,
+      "detail": "recovery=579ms (重启后健康耗时 578ms)"
+    },
+    {
+      "id": "S3",
+      "name": "重启事件写入守护日志（exit→start）",
+      "pass": true,
+      "detail": "starts=2"
+    },
+    {
+      "id": "S4",
+      "name": "进程重启后人格文件完好（traits.json 未被触碰）",
+      "pass": true,
+      "detail": "sha≈377 chars"
+    }
+  ]
+}

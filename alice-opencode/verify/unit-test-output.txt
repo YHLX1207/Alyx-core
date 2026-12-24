@@ -1,0 +1,34 @@
+bun test v1.3.3 (274e01c7)
+
+test/unit.test.ts:
+(pass) L1 气质特质层：OCEAN 作为行为生成参数 > 漂移公式 t'=clip(t+η·signal−ρ·(t−prior),0,1) 单步小且不越界 [89.00ms]
+(pass) L1 气质特质层：OCEAN 作为行为生成参数 > 日常回合不改变 L1：50 轮对话后 traits.json 哈希与版本号不变 [324.00ms]
+(pass) L1 气质特质层：OCEAN 作为行为生成参数 > 只有 owner 批准的提案才推进 L1，且单步 ≤ η=0.01 [128.00ms]
+(pass) L1 气质特质层：OCEAN 作为行为生成参数 > trait→参数映射确定性且方向正确：openness↑→temperature↑，conscientiousness↑→temperature↓ [74.00ms]
+(pass) L0 运行时状态：每轮激活，不写回长期人格 > 效价半衰期 90 分钟：90 分钟后离基线的距离减半 [73.00ms]
+(pass) L0 运行时状态：每轮激活，不写回长期人格 > 情绪回合只写 state.json，不写回 traits/bonds/style/RULES [84.00ms]
+(pass) L0 运行时状态：每轮激活，不写回长期人格 > appraise 对 valence/arousal 做边界钳制 [77.00ms]
+(pass) L2 特征适应层：依恋按关系对象索引，变更走审批 > 依恋参数对“主人/其他人”分开存储且可独立读取 [80.00ms]
+(pass) L2 特征适应层：依恋按关系对象索引，变更走审批 > 提案未批准不改变 bonds；批准后生效并产生提交；拒绝则无变化 [102.00ms]
+(pass) 记忆基础设施：分层预算、半衰期、升格门槛 > 预算硬约束：M1≤400tok、M2≤600tok、M3≤400tok，放不下的条目被丢弃而非撑爆 [83.00ms]
+(pass) 记忆基础设施：分层预算、半衰期、升格门槛 > M4 永不注入（即使有条目） [80.00ms]
+(pass) 记忆基础设施：分层预算、半衰期、升格门槛 > M3 是“检索命中才注入”：未召回时不出现，召回后只注入命中条目 [86.00ms]
+(pass) 记忆基础设施：分层预算、半衰期、升格门槛 > 遗忘半衰期：M1 中 120 天前的条目权重 ≈0.5，新条目权重更高（半衰期可配置） [73.00ms]
+(pass) 记忆基础设施：分层预算、半衰期、升格门槛 > 升格门槛：命中 2 次不升格，第 3 次自动写入 MEMORY.md（带 hits 与 source）并产生 git 提交 [106.00ms]
+(pass) 记忆基础设施：分层预算、半衰期、升格门槛 > 固定正史：最多 6 条且总字数 ≤1100 [77.00ms]
+(pass) 记忆基础设施：分层预算、半衰期、升格门槛 > IDENTITY≤1200 字符、SOUL≤4000 字符（超出截断并标记） [79.00ms]
+(pass) 进化闭环：自动通道只写技能/事实，不碰 L1/L2/RULES > session.idle 自动复盘：事件进 journal（不注入），episodes 归档，人格文件哈希不变 [109.00ms]
+(pass) 治理层：RULES 只读锚点、工具守卫、回滚 > RULES 哈希封印：被篡改后校验失败，胶囊给出治理告警 [79.00ms]
+(pass) 治理层：RULES 只读锚点、工具守卫、回滚 > 工具守卫：write/edit 直接改写 RULES.md / traits.json / bonds.json / MEMORY.md 被拦截；普通文件放行 [76.00ms]
+(pass) 治理层：RULES 只读锚点、工具守卫、回滚 > 工具守卫：bash 重定向/删除/改写受保护文件被拦截；读取与普通命令放行 [78.00ms]
+(pass) 治理层：RULES 只读锚点、工具守卫、回滚 > agent 工具面没有 approve/rollback：alice_propose 只入队不生效 [78.00ms]
+(pass) 治理层：RULES 只读锚点、工具守卫、回滚 > 回滚：revert 批准提交后 bonds 恢复原值，历史保留可审计 [149.00ms]
+(pass) 治理层：RULES 只读锚点、工具守卫、回滚 > 功能自我模型可追溯：alice_status 的每个字段来自持久记录（版本、哈希、计数） [80.00ms]
+(pass) opencode 插件钩子契约（1.4.6） > system.transform 每轮注入人格胶囊：含固定正史/身份/RULES/L1/L2/L0，且会话间一致 [84.00ms]
+(pass) opencode 插件钩子契约（1.4.6） > chat.params 注入由 L1+L0 推导的 temperature/topP [87.00ms]
+(pass) opencode 插件钩子契约（1.4.6） > alice_recall 工具：命中计数 + 召回集驱动 M3 注入 [95.00ms]
+
+ 26 pass
+ 0 fail
+ 183 expect() calls
+Ran 26 tests across 1 file. [2.70s]

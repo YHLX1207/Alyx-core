@@ -1,0 +1,17 @@
+# 自有“持续存在”方案：systemd 用户级单元（替代 dsh-autostart / dsh-launch）
+# 安装：cp ops/alice-opencode.service ~/.config/systemd/user/ && systemctl --user daemon-reload && systemctl --user enable --now alice-opencode
+# 说明：opencode 自身没有“开机自启/崩溃自愈”插件；该职责属于操作系统服务管理层，用自有守护脚本 + systemd 即可完全掌控。
+[Unit]
+Description=Alice persona runtime (owned supervisor for opencode serve)
+After=network.target
+
+[Service]
+Type=simple
+WorkingDirectory=%h/Doubao/chats/38461826541507330/alice-opencode
+Environment=ALICE_HOME=%h/Doubao/chats/38461826541507330/alice-opencode/.alice
+ExecStart=/usr/bin/env node ops/alice-supervisor.mjs -- opencode serve --port 4199 --hostname 127.0.0.1
+Restart=always
+RestartSec=1
+
+[Install]
+WantedBy=default.target

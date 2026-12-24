@@ -1,0 +1,8 @@
+# 运行时人格目录（含嵌套 git 与测试现场，不入库）
+.alice/
+.alice-*/
+**/node_modules/
+.tmp-tool-results/
+**/verify/supervisor.log
+*.err
+.DS_Store
