@@ -169,7 +169,7 @@ function createHarness(options = {}) {
   const opened = [];
   const cleanups = [];
   const ctx = {
-    remote: { agentPresets: namespace },
+    remote: options.remote ?? { agentPresets: namespace },
     sessions: { list: sessionList },
     uiSession: { sessionStatus },
     uiWorkspace: {
@@ -348,5 +348,22 @@ test("通知权限为 default 时显示开启按钮，点击后请求权限并�
   button.dispatch("click");
   await new Promise((resolve) => setTimeout(resolve, 0));
   assert.equal(button.textContent, "爱丽丝桌面通知已开启");
+  h.dispose();
+});
+
+test("DSH 接口变化导致跳回能力安装失败时，通知能力仍独立可用", () => {
+  const h = createHarness({
+    permission: "granted",
+    visibilityState: "hidden",
+    focused: false,
+    statusEntries: [["session-alyx", { completionUnread: true }]],
+    remote: {
+      get agentPresets() {
+        throw new Error("simulated DSH API change");
+      },
+    },
+  });
+  assert.equal(h.notifications.length, 1);
+  assert.equal(h.notifications[0].title, "爱丽丝 · Alyx");
   h.dispose();
 });

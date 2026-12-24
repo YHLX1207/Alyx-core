@@ -6,6 +6,7 @@ import { initPersona } from "./init.ts";
 import { approveProposal, getProposal, listProposals, rejectProposal, rollbackCommit, sealRules, verifyRules, rulesHash } from "./governance.ts";
 import { buildCapsule } from "./capsule.ts";
 import { recall } from "./memory.ts";
+import { healthCheck, safeRepair, createSnapshot, listSnapshots, restoreSnapshot } from "./maintenance.ts";
 
 function arg(name: string, def?: string): string | undefined {
   const i = process.argv.indexOf(`--${name}`);
@@ -41,6 +42,7 @@ function main() {
             capsuleTokens: cap.tokens,
             breakdown: cap.breakdown,
             proposals: listProposals(h).map((p) => ({ id: p.id, target: p.target, status: p.status, rationale: p.rationale })),
+            health: healthCheck(h),
           },
           null,
           2,
@@ -77,6 +79,34 @@ function main() {
       console.log(JSON.stringify({ sha256, commit }, null, 2));
       break;
     }
+    case "health": {
+      console.log(JSON.stringify(healthCheck(h), null, 2));
+      break;
+    }
+    case "repair": {
+      if (process.argv.includes("--restore-core")) {
+        const r = restoreSnapshot(h, { snapshot: arg("snapshot") || "latest" });
+        console.log(JSON.stringify({ restored: r.restored, snapshot: r.snapshot, safetySnapshot: r.safetySnapshot }, null, 2));
+      }
+      const r = safeRepair(h);
+      console.log(JSON.stringify({ actions: r.actions, blocked: r.blocked, health: r.health }, null, 2));
+      break;
+    }
+    case "snapshot": {
+      const r = createSnapshot(h, { reason: arg("reason") || "manual", minIntervalMs: 0 });
+      console.log(JSON.stringify(r, null, 2));
+      break;
+    }
+    case "snapshots": {
+      console.log(JSON.stringify(listSnapshots(h).map((s) => s.manifest), null, 2));
+      break;
+    }
+    case "restore": {
+      const target = process.argv[3] && !process.argv[3].startsWith("--") ? process.argv[3] : "latest";
+      const r = restoreSnapshot(h, { snapshot: target, all: process.argv.includes("--all") });
+      console.log(JSON.stringify(r, null, 2));
+      break;
+    }
     case "log": {
       const revs = git(h, ["log", "--oneline", "--decorate", "-n", "30"]);
       console.log(revs);
@@ -102,6 +132,11 @@ function main() {
   approve <id>
   reject <id>
   rollback <commit>
+  health
+  repair [--restore-core] [--snapshot latest|<id>]
+  snapshot [--reason <text>]
+  snapshots
+  restore [latest|<snapshotId>] [--all]
   seal-rules
   log
   capsule

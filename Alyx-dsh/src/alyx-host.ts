@@ -6,6 +6,7 @@
 import crypto from "node:crypto";
 import path from "node:path";
 import type { Context } from "@deepseek-ai/cordis";
+import { runStartupMaintenance } from "./maintenance.ts";
 import { alyxHome, audit, ensureHome, readJson, writeJson } from "./store.ts";
 import {
   activeWorkbenches,
@@ -336,6 +337,8 @@ function createBackgroundWorkbenchRecord(home: string, task: BackgroundTask, ses
 export function apply(ctx: Context, config: Config = {}) {
   const home = alyxHome(config.home || process.env.ALYX_HOME || path.join(process.cwd(), ".alyx-dsh"));
   ensureHome(home);
+  // 宿主启动自检：派生数据损坏/陈旧锁自动修复，并按节流留快照；不阻断宿主启动。
+  runStartupMaintenance(home, { reason: "host-startup" });
   const controller: any = (ctx as any).sessionController;
   const restoreCreate = installUniqueSessionGuard(ctx, home);
 

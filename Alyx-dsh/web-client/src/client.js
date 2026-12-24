@@ -379,14 +379,44 @@ window.__ModuleLoader__.load({
 
     function apply(ctx) {
       ctx.effect(function () {
-        var disposeRedirect = installPresetRedirect(ctx);
-        var notifications = installNotifications(ctx);
-        var disposeButton = installNotifyButton(notifications.check);
-        notifications.check();
+        // DSH 升级可能改变内部接口：每个增强能力独立安装/降级，任一失败都不影响标准模式。
+        var disposers = [];
+        function safeInstall(label, install, fallback) {
+          try {
+            var result = install();
+            if (typeof result === "function") {
+              disposers.push(result);
+            } else if (result && typeof result.dispose === "function") {
+              disposers.push(function () { result.dispose(); });
+            }
+            return result || fallback;
+          } catch (err) {
+            console.warn("[alyx-web] " + label + " 不可用，已降级：", err);
+            return fallback;
+          }
+        }
+        safeInstall("唯一会话自动跳回", function () {
+          return installPresetRedirect(ctx);
+        }, function () {});
+        var notifications = safeInstall("桌面通知", function () {
+          return installNotifications(ctx);
+        }, null);
+        if (notifications) {
+          safeInstall("通知授权按钮", function () {
+            return installNotifyButton(notifications.check);
+          }, function () {});
+          safeInstall("初始未读检查", function () {
+            notifications.check();
+          }, null);
+        }
         return function () {
-          disposeButton();
-          notifications.dispose();
-          disposeRedirect();
+          for (var i = disposers.length - 1; i >= 0; i--) {
+            try {
+              disposers[i]();
+            } catch (err) {
+              console.warn("[alyx-web] 清理失败（已忽略）：", err);
+            }
+          }
         };
       }, "alyx-web-client: unique session redirect + desktop notifications");
     }

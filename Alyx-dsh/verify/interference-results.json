@@ -1,5 +1,5 @@
 {
-  "ts": "2026-12-24T14:07:45.062Z",
+  "ts": "2026-12-24T14:28:29.063Z",
   "total": 37,
   "passed": 37,
   "failed": 0,
@@ -112,7 +112,7 @@
     {
       "name": "I6.1 端口占用时第二个代理降级 inactive 不抛错",
       "pass": true,
-      "detail": "a=true:35085 b=false"
+      "detail": "a=true:44325 b=false"
     },
     {
       "name": "I6.2 端口冲突不影响首个代理",
@@ -177,7 +177,7 @@
     {
       "name": "I9.1 损坏 JSONL/提案文件不崩溃且跳过坏行",
       "pass": true,
-      "detail": "tierLen=1 propLen=0 id=m-my1mz3qc-293f"
+      "detail": "tierLen=1 propLen=0 id=m-my1nprlv-585a"
     },
     {
       "name": "I9.2 损坏 state.json 回退默认情绪",
@@ -187,7 +187,7 @@
     {
       "name": "I9.3 陈旧锁自动清理并恢复写入",
       "pass": true,
-      "detail": "ms=0 err="
+      "detail": "ms=1 err="
     }
   ]
 }

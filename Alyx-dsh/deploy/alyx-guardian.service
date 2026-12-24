@@ -1,0 +1,25 @@
+[Unit]
+Description=Alyx Guardian (external supervisor for DSH Web)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+# 按实际仓库位置修改（systemd 用户级 %h 表示家目录）
+WorkingDirectory=%h/Alyx-core/Alyx-dsh
+Environment=PATH=%h/.dsh-runtime/bin:/opt/nodejs/24/bin:/usr/local/bin:/usr/bin:/bin
+Environment=DSH_HOME=%h/.dsh-home
+Environment=ALYX_HOME=%h/.alyx/home
+Environment=ALYX_DSH_CMD=dsh web
+Environment=ALYX_DSH_HEALTH_URL=http://127.0.0.1:18799/
+# 可选：飞书机器人 Webhook 告警
+# Environment=ALYX_FEISHU_WEBHOOK=https://open.feishu.cn/open-apis/bot/v2/hook/...
+ExecStart=/usr/bin/env node %h/Alyx-core/Alyx-dsh/bin/alyx-guardian.mjs run
+Restart=on-failure
+RestartSec=5
+# 守护在连续失败后以退出码 2 主动停止；不要被 systemd 立刻重新拉起
+SuccessExitStatus=2
+KillMode=control-group
+
+[Install]
+WantedBy=default.target

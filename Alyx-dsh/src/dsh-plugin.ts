@@ -12,6 +12,7 @@ import { buildCapsule } from "./capsule.ts";
 import { startTopPProxy, type TopPProxy } from "./top-p-proxy.ts";
 import { registerControlTools } from "./alyx-control.ts";
 import { buildWakeBriefing, markInboxRead } from "./background.ts";
+import { healthCheck, runStartupMaintenance } from "./maintenance.ts";
 
 export const name = "alyx-core-dsh";
 export const inject = ["systemPrompt", "tools"];
@@ -61,6 +62,8 @@ function patchPaths(input: string): string[] {
 export async function apply(ctx: Context, config: Config = {}) {
   const home = alyxHome(config.home || process.env.ALYX_HOME || path.join(process.cwd(), ".alyx-dsh"));
   ensureHome(home);
+  // 启动自维护：自检 + 仅派生数据的安全修复 + 节流快照；失败只记审计，不阻塞 DSH。
+  runStartupMaintenance(home, { reason: "plugin-startup" });
   const workdir = process.cwd();
 
   // top_p 注入代理：DSH 0.3 的 LlmCallConfig/pi-ai 适配器未暴露 topP，
@@ -103,6 +106,7 @@ export async function apply(ctx: Context, config: Config = {}) {
     const pending = listProposals(home).filter((p) => p.status === "pending");
     const counts: Record<string, number> = {};
     for (const t of TIERS) counts[t] = listTier(home, t).length;
+    const health = healthCheck(home);
     return {
       persona_version: gitHead(home) || "unborn",
       rules_sha256: rulesHash(home),
@@ -123,6 +127,14 @@ export async function apply(ctx: Context, config: Config = {}) {
       memory: { counts, narrativeEntries: parseMemoryMd(home).length },
       pendingProposals: pending.map((p) => p.id),
       topPProxy: { active: topPProxy.active, port: topPProxy.port, unsupportedModels: topPProxy.unsupportedModels() },
+      maintenance: {
+        status: health.status,
+        issues: health.issues.map((i) => ({ code: i.code, severity: i.severity, message: i.message })),
+        rulesOk: health.rules.ok,
+        snapshots: health.backup.count,
+        latestSnapshot: health.backup.latest ?? null,
+        backupsDir: health.backup.dir,
+      },
       runtime: "dsh",
       note: "以上字段均来自 ALYX_HOME 下的持久记录，可由 alyx_status 的证据链复核",
     };
