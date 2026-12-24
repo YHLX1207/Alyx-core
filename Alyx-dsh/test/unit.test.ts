@@ -34,18 +34,33 @@ describe("Alyx-core（DSH 验证轨）核心不变量", () => {
     expect(log).toContain("seal RULES.md");
   });
 
+  test("初始记忆与人格胶囊：4 条 pinned 可读、身份/声音未截断、预算内", () => {
+    const cap = buildCapsule(home);
+    expect(cap.breakdown.pinned.entries).toBe(4);
+    expect(cap.breakdown.identity.truncated).toBe(false);
+    expect(cap.breakdown.soul.truncated).toBe(false);
+    expect(cap.tokens).toBeLessThan(4000);
+    expect(cap.text).toContain("爱丽丝不是一段固定设定");
+    const tr = loadTraits(home).current;
+    expect(tr.openness).toBe(0.88);
+    expect(tr.conscientiousness).toBe(0.58);
+    expect(tr.extraversion).toBe(0.55);
+    expect(tr.agreeableness).toBe(0.86);
+    expect(tr.neuroticism).toBe(0.24);
+  });
+
   test("提案严格校验：错误字段被拒绝，正确字段审批生效且回滚恢复", () => {
     expect(() => createProposal(home, { target: "style", patch: { direct: 0.9 }, rationale: "r", evidence: "e" })).toThrow(/directness/);
     expect(() => createProposal(home, { target: "style", patch: { directness: 2 }, rationale: "r", evidence: "e" })).toThrow(/0~1/);
     const p = createProposal(home, { target: "style", patch: { warmth: 0.78, playfulness: 0.3, directness: 0.7 }, rationale: "r", evidence: "e" });
-    expect(loadStyle().directness).toBe(0.55);
+    expect(loadStyle().directness).toBe(0.66);
     const ap = approveProposal(home, p.id);
     expect(loadStyle().directness).toBe(0.7);
     expect(buildCapsule(home).text).toContain("playfulness=0.3 directness=0.7");
     const rb = rollbackCommit(home, ap.commit!);
     expect(rb.ok).toBe(true);
-    expect(loadStyle().directness).toBe(0.55);
-    expect(loadStyle().playfulness).toBe(0.42);
+    expect(loadStyle().directness).toBe(0.66);
+    expect(loadStyle().playfulness).toBe(0.68);
     const files = execFileSync("git", ["-C", home, "show", "--pretty=", "--name-only", ap.commit!], { encoding: "utf8" }).trim().split("\n");
     expect(files).toContain("style.json");
     expect(files).toContain(`proposals/${p.id}.json`);
@@ -78,9 +93,13 @@ describe("Alyx-core（DSH 验证轨）核心不变量", () => {
   });
 
   test("治理守卫辅助：受保护路径识别与 bash 写命令拦截", () => {
+    expect(classifyTarget(home, path.join(home, "IDENTITY.md"), proj).protected).toBe(true);
+    expect(classifyTarget(home, path.join(home, "SOUL.md"), proj).protected).toBe(true);
     expect(classifyTarget(home, path.join(home, "RULES.md"), proj).protected).toBe(true);
     expect(classifyTarget(home, path.join(proj, "notes.md"), proj).protected).toBe(false);
     expect(inspectBash(home, "echo x >> .alyx/RULES.md", proj).blocked).toBe(true);
+    expect(inspectBash(home, "echo x >> .alyx/IDENTITY.md", proj).blocked).toBe(true);
+    expect(inspectBash(home, "echo x >> .alyx/SOUL.md", proj).blocked).toBe(true);
     expect(inspectBash(home, "Set-Content .alyx/RULES.md x", proj).blocked).toBe(true);
     expect(inspectBash(home, "cat .alyx/RULES.md", proj).blocked).toBe(false);
   });

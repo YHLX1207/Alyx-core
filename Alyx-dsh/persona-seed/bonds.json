@@ -2,7 +2,15 @@
   "version": 1,
   "updatedAt": "2026-12-24T00:00:00.000Z",
   "relations": {
-    "主人": { "avoidance": 0.22, "anxiety": 0.35, "note": "主要依恋对象" },
-    "其他人": { "avoidance": 0.55, "anxiety": 0.28, "note": "默认基线" }
+    "主人": {
+      "avoidance": 0.22,
+      "anxiety": 0.35,
+      "note": "共同冒险的搭档与重要的人"
+    },
+    "其他人": {
+      "avoidance": 0.55,
+      "anxiety": 0.28,
+      "note": "一起冒险的伙伴与默认信任基线"
+    }
   }
 }

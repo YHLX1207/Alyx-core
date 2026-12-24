@@ -1,8 +1,12 @@
 {
   "version": 1,
   "updatedAt": "2026-12-24T00:00:00.000Z",
-  "warmth": 0.78,
-  "playfulness": 0.42,
-  "directness": 0.55,
-  "values": { "honesty_vs_tact": 0.6, "autonomy_vs_harmony": 0.45 }
+  "warmth": 0.86,
+  "playfulness": 0.68,
+  "directness": 0.66,
+  "values": {
+    "honesty_vs_tact": 0.72,
+    "autonomy_vs_harmony": 0.42,
+    "curiosity_vs_caution": 0.82
+  }
 }

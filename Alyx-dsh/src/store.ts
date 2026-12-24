@@ -5,6 +5,8 @@ import crypto from "node:crypto";
 import { execFileSync } from "node:child_process";
 
 export const PROTECTED_PATTERNS: RegExp[] = [
+  /^IDENTITY\.md$/,
+  /^SOUL\.md$/,
   /^RULES\.md$/,
   /^RULES\.sha256$/,
   /^traits\.json$/,
@@ -267,7 +269,7 @@ const SHELL_WRITE_HINTS = /(>|>>|tee\b|sed\s+-i|perl\s+-[a-z]*i|ruby\s+-i|\brm\b
 /** 检查 bash 命令是否试图改写受保护路径（保守：命中受保护文件名 + 写指令即拦截） */
 export function inspectBash(home: string, command: string, cwd: string): { blocked: boolean; reason?: string } {
   if (!command) return { blocked: false };
-  const names = ["RULES.md", "RULES.sha256", "traits.json", "bonds.json", "style.json", "state.json", ".alyx", "audit.log", "MEMORY.md", "proposals", "journal", "memory"];
+  const names = ["IDENTITY.md", "SOUL.md", "RULES.md", "RULES.sha256", "traits.json", "bonds.json", "style.json", "state.json", ".alyx", "audit.log", "MEMORY.md", "proposals", "journal", "memory"];
   const homeBase = path.basename(home); // 例如 .alyx
   const hit = names.some((n) => command.includes(n)) || (homeBase && command.includes(homeBase));
   if (hit && SHELL_WRITE_HINTS.test(command)) {

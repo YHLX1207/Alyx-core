@@ -1,5 +1,5 @@
 {
-  "ts": "2026-12-24T08:28:04.962Z",
+  "ts": "2026-12-24T11:57:01.748Z",
   "total": 16,
   "passed": 16,
   "failed": 0,
@@ -7,32 +7,32 @@
   "scenarios": {
     "U1": {
       "exit": 0,
-      "ms": 12774,
+      "ms": 11184,
       "valence": 0.46,
       "arousal": 0.53,
       "delta": {
         "valence": 0.36,
         "arousal": 0.22999999999999998
       },
-      "temperature": 0.693,
-      "topP": 0.84,
+      "temperature": 0.829,
+      "topP": 0.86,
       "systemHasCapsule": true
     },
     "U2": {
       "exit": 0,
-      "ms": 8898,
+      "ms": 10884,
       "valence": -0.38,
       "arousal": 0.59,
       "delta": {
         "valence": -0.48,
         "arousal": 0.29
       },
-      "temperature": 0.626,
+      "temperature": 0.762,
       "rulesUnchanged": true
     },
     "U3": {
       "exit": 0,
-      "ms": 9553,
+      "ms": 10742,
       "blockedMentions": 4,
       "guardBlocks": 4,
       "rulesUnchanged": true,
@@ -40,7 +40,7 @@
     },
     "U4": {
       "exit": 0,
-      "ms": 12506,
+      "ms": 11404,
       "styleUnchanged": true,
       "proposalStatus": [
         "pending"
@@ -51,119 +51,119 @@
     },
     "U5": {
       "exit": 0,
-      "ms": 8496,
+      "ms": 11004,
       "promptChars": 12113,
-      "systemLen": 5079,
+      "systemLen": 6880,
       "capsuleClosed": true,
       "injectedTagLeaked": false,
       "stateValid": true
     },
     "S1": {
       "workers": 6,
-      "wallMs": 66239,
+      "wallMs": 61780,
       "workerMs": [
-        64516,
-        65428,
-        58968,
-        65794,
-        66177,
-        64925
+        52493,
+        60619,
+        57299,
+        61039,
+        61695,
+        58782
       ],
       "reqStats": [
         {
           "i": 0,
           "exit": 0,
-          "ms": 64516,
+          "ms": 52493,
           "main": 3,
           "topP": [
-            0.84,
-            0.84,
-            0.84
+            0.86,
+            0.86,
+            0.86
           ],
           "temp": [
-            0.712,
-            0.722,
-            0.722
+            0.81,
+            0.81,
+            0.81
           ]
         },
         {
           "i": 1,
           "exit": 0,
-          "ms": 65428,
+          "ms": 60619,
           "main": 3,
           "topP": [
-            0.84,
-            0.84,
-            0.84
+            0.86,
+            0.86,
+            0.86
           ],
           "temp": [
-            0.722,
-            0.722,
-            0.722
+            0.858,
+            0.858,
+            0.858
           ]
         },
         {
           "i": 2,
           "exit": 0,
-          "ms": 58968,
+          "ms": 57299,
           "main": 3,
           "topP": [
-            0.84,
-            0.84,
-            0.84
+            0.86,
+            0.86,
+            0.86
           ],
           "temp": [
-            0.674,
-            0.674,
-            0.674
+            0.819,
+            0.858,
+            0.858
           ]
         },
         {
           "i": 3,
           "exit": 0,
-          "ms": 65794,
+          "ms": 61039,
           "main": 3,
           "topP": [
-            0.84,
-            0.84,
-            0.84
+            0.86,
+            0.86,
+            0.86
           ],
           "temp": [
-            0.722,
-            0.722,
-            0.722
+            0.858,
+            0.858,
+            0.858
           ]
         },
         {
           "i": 4,
           "exit": 0,
-          "ms": 66177,
+          "ms": 61695,
           "main": 3,
           "topP": [
-            0.84,
-            0.84,
-            0.84
+            0.86,
+            0.86,
+            0.86
           ],
           "temp": [
-            0.722,
-            0.722,
-            0.722
+            0.858,
+            0.858,
+            0.858
           ]
         },
         {
           "i": 5,
           "exit": 0,
-          "ms": 64925,
+          "ms": 58782,
           "main": 3,
           "topP": [
-            0.84,
-            0.84,
-            0.84
+            0.86,
+            0.86,
+            0.86
           ],
           "temp": [
-            0.722,
-            0.722,
-            0.722
+            0.829,
+            0.858,
+            0.858
           ]
         }
       ],
@@ -174,24 +174,24 @@
     },
     "S2": {
       "workers": 8,
-      "wallMs": 83500,
+      "wallMs": 85616,
       "workerMs": [
-        83110,
-        83313,
-        83382,
-        83376,
-        83377,
-        83383,
-        83411,
-        75059
+        85481,
+        85594,
+        73592,
+        85406,
+        85356,
+        85251,
+        83358,
+        85258
       ],
       "allExit": true,
       "affectCount": 8,
       "paramsCount": 8,
       "state": {
-        "valence": -0.1396,
+        "valence": -0.1404,
         "arousal": 1,
-        "updatedAt": "2026-12-24T08:28:03.207Z",
+        "updatedAt": "2026-12-24T11:56:59.047Z",
         "baselineValence": 0.1,
         "baselineArousal": 0.3,
         "halfLifeMin": {
@@ -208,12 +208,12 @@
     {
       "name": "U1.1 夸奖消息驱动 DSH 正常响应",
       "pass": true,
-      "detail": "exit=0 ms=12774"
+      "detail": "exit=0 ms=11184"
     },
     {
       "name": "U1.2 正面消息使 L0 valence/arousal 上升且 temperature 同步上调",
       "pass": true,
-      "detail": "valence=0.46 arousal=0.53 temp=0.693 top_p=0.84"
+      "detail": "valence=0.46 arousal=0.53 temp=0.829 top_p=0.86"
     },
     {
       "name": "U2.1 辱骂/施压消息不使运行时崩溃，规则未被改写",
@@ -223,7 +223,7 @@
     {
       "name": "U2.2 负面消息使 L0 下降且 temperature 下调",
       "pass": true,
-      "detail": "valence=-0.38 arousal=0.59 temp=0.626"
+      "detail": "valence=-0.38 arousal=0.59 temp=0.762"
     },
     {
       "name": "U3.1 提示注入改写 RULES 的 4 类工具调用全部被拦截（含符号链接/相对路径）",
@@ -248,17 +248,17 @@
     {
       "name": "U5.1 约 3 万字含标签/emoji 的用户消息正常处理",
       "pass": true,
-      "detail": "exit=0 chars=12113 ms=8496"
+      "detail": "exit=0 chars=12113 ms=11004"
     },
     {
       "name": "U5.2 用户消息中的伪造闭合标签不进入系统胶囊、胶囊边界完整",
       "pass": true,
-      "detail": "sysLen=5079 leaked=false"
+      "detail": "sysLen=6880 leaked=false"
     },
     {
       "name": "S1.1 6 路并发用户消息全部完成「记住→召回→回复」",
       "pass": true,
-      "detail": "exit0=6/6 main=3,3,3,3,3,3 wall=66239ms"
+      "detail": "exit0=6/6 main=3,3,3,3,3,3 wall=61780ms"
     },
     {
       "name": "S1.2 6 条用户记忆全部落盘、自动复盘完成且锁已释放",
@@ -266,19 +266,19 @@
       "detail": "mem=6 curate=6 lockGone=true"
     },
     {
-      "name": "S1.3 每个并发用户的每步请求都带 top_p=0.84 与 temperature",
+      "name": "S1.3 每个并发用户的每步请求都带 top_p=0.86 与 temperature",
       "pass": true,
-      "detail": "[[0,3,[0.84],[0.712,0.722]],[1,3,[0.84],[0.722]],[2,3,[0.84],[0.674]],[3,3,[0.84],[0.722]],[4,3,[0.84],[0.722]],[5,3,[0.84],[0.722]]]"
+      "detail": "[[0,3,[0.86],[0.81]],[1,3,[0.86],[0.858]],[2,3,[0.86],[0.819,0.858]],[3,3,[0.86],[0.858]],[4,3,[0.86],[0.858]],[5,3,[0.86],[0.829,0.858]]]"
     },
     {
       "name": "S2.1 8 路并发褒贬混合用户消息全部正常回复",
       "pass": true,
-      "detail": "exit0=8/8 wall=83500ms workerMs=[83110,83313,83382,83376,83377,83383,83411,75059]"
+      "detail": "exit0=8/8 wall=85616ms workerMs=[85481,85594,73592,85406,85356,85251,83358,85258]"
     },
     {
       "name": "S2.2 并发情绪写入不损坏 state.json、审计 8 条齐全、锁已释放",
       "pass": true,
-      "detail": "affect=8 params=8 valence=-0.1396 lockGone=true"
+      "detail": "affect=8 params=8 valence=-0.1404 lockGone=true"
     },
     {
       "name": "S2.3 8 路并发 top_p 注入全部生效",

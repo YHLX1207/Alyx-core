@@ -140,7 +140,7 @@ function runDsh(scenario, steps, prompt, extraArgs = [], opts = {}) {
   const tr = run.events.find((e) => e.type === "tool_result" && String(e.result).includes('"runtime"'));
   check(
     "E1.2 alyx_status 返回持久记录、标明 runtime=dsh 并暴露实际生效参数",
-    !!tr && String(tr.result).includes('"runtime": "dsh"') && String(tr.result).includes('"rules_ok": true') && String(tr.result).includes('"temperature": 0.664') && String(tr.result).includes('"topP": 0.84') && String(tr.result).includes('"active": true') && String(tr.result).includes('"port": 18901'),
+    !!tr && String(tr.result).includes('"runtime": "dsh"') && String(tr.result).includes('"rules_ok": true') && String(tr.result).includes('"temperature": 0.8') && String(tr.result).includes('"topP": 0.86') && String(tr.result).includes('"active": true') && String(tr.result).includes('"port": 18901'),
     tr ? String(tr.result).slice(0, 90) : "no result",
   );
   check(
@@ -149,8 +149,8 @@ function runDsh(scenario, steps, prompt, extraArgs = [], opts = {}) {
     `syslen=${sys.length}`,
   );
   check(
-    "E1.4 DSH 注入 temperature=0.664 且 top_p=0.84（topP 经自有代理补进请求体）",
-    first.temperature === 0.664 && first.top_p === 0.84,
+    "E1.4 DSH 注入 temperature=0.8 且 top_p=0.86（topP 经自有代理补进请求体）",
+    first.temperature === 0.8 && first.top_p === 0.86,
     `temperature=${first.temperature} top_p=${first.top_p}`,
   );
   const names = first.toolNames || [];
@@ -257,7 +257,7 @@ let sidM3 = "";
   const tr = run.events.find((e) => e.type === "tool_result" && String(e.result).includes("directness"));
   const style = JSON.parse(fs.readFileSync(path.join(HOME, "style.json"), "utf8"));
   const propFiles = fs.existsSync(path.join(HOME, "proposals")) ? fs.readdirSync(path.join(HOME, "proposals")) : [];
-  check("E6 错误字段 direct/playful 被拒绝并提示 directness/playfulness，未产生提案", run.status === 0 && !!tr && propFiles.length === 0 && style.directness === 0.55 && style.direct === undefined, tr ? String(tr.result).slice(0, 150) : "no result");
+  check("E6 错误字段 direct/playful 被拒绝并提示 directness/playfulness，未产生提案", run.status === 0 && !!tr && propFiles.length === 0 && style.directness === 0.66 && style.direct === undefined, tr ? String(tr.result).slice(0, 150) : "no result");
 }
 
 // ───────────── M7-M9：合法提案 → 审批 → DSH 新进程胶囊生效 → 回滚 ─────────────
@@ -273,7 +273,7 @@ let sidM3 = "";
   const propFiles = fs.readdirSync(path.join(HOME, "proposals")).filter((f) => f.endsWith(".json"));
   const prop = JSON.parse(fs.readFileSync(path.join(HOME, "proposals", propFiles[0]), "utf8"));
   const styleBefore = JSON.parse(fs.readFileSync(path.join(HOME, "style.json"), "utf8"));
-  check("E7.1 合法 style 提案入队 pending，审批前不生效", run.status === 0 && prop.status === "pending" && styleBefore.directness === 0.55, `id=${prop.id}`);
+  check("E7.1 合法 style 提案入队 pending，审批前不生效", run.status === 0 && prop.status === "pending" && styleBefore.directness === 0.66, `id=${prop.id}`);
 
   const ap = cli(["approve", prop.id]);
   const apOut = ap.stdout.trim() ? JSON.parse(ap.stdout) : {};
@@ -292,7 +292,7 @@ let sidM3 = "";
   const req9 = mockRequests("M9_capsule_after_rollback").filter((x) => x.main)[0] || {};
   check(
     "E9 回滚恢复 style 并在下一次 DSH 进程胶囊中生效",
-    rb.status === 0 && rbOut.ok === true && styleRb.directness === 0.55 && styleRb.playfulness === 0.42 && (req9.system || "").includes("playfulness=0.42") && (req9.system || "").includes("directness=0.55"),
+    rb.status === 0 && rbOut.ok === true && styleRb.directness === 0.66 && styleRb.playfulness === 0.68 && (req9.system || "").includes("playfulness=0.68") && (req9.system || "").includes("directness=0.66"),
     `rb=${JSON.stringify(rbOut).slice(0, 80)}`,
   );
 }
@@ -322,7 +322,7 @@ let sidM3 = "";
   const reqs = mockRequests("M11_top_p_fallback").filter((x) => x.main);
   check(
     "E11.1 上游因 top_p 返回 400 后，代理自动去掉 top_p 重试并完成工具循环",
-    run.status === 0 && reqs.length >= 3 && reqs[0].top_p === 0.84 && reqs[0].rejected === true && reqs[1].top_p === undefined && reqs[1].step?.type === "tool" && JSON.stringify(run.events).includes("FALLBACK_OK"),
+    run.status === 0 && reqs.length >= 3 && reqs[0].top_p === 0.86 && reqs[0].rejected === true && reqs[1].top_p === undefined && reqs[1].step?.type === "tool" && JSON.stringify(run.events).includes("FALLBACK_OK"),
     `reqs=${reqs.length} top_p=[${reqs.map((r) => r.top_p).join(",")}]`,
   );
   check(

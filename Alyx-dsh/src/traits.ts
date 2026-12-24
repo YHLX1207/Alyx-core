@@ -15,11 +15,11 @@ export type TraitsFile = {
 };
 
 export const DEFAULT_PRIOR: Traits = {
-  openness: 0.72,
-  conscientiousness: 0.66,
-  extraversion: 0.45,
-  agreeableness: 0.78,
-  neuroticism: 0.38,
+  openness: 0.88,
+  conscientiousness: 0.58,
+  extraversion: 0.55,
+  agreeableness: 0.86,
+  neuroticism: 0.24,
 };
 
 export const DRIFT = { eta: 0.01, rho: 0.005 };

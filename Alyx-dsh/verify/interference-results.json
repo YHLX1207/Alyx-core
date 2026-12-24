@@ -1,5 +1,5 @@
 {
-  "ts": "2026-12-24T08:14:50.938Z",
+  "ts": "2026-12-24T12:00:10.575Z",
   "total": 37,
   "passed": 37,
   "failed": 0,
@@ -102,7 +102,7 @@
     {
       "name": "I5.8 上游挂起触发超时返回 504",
       "pass": true,
-      "detail": "status=504 ms=303 body={\"error\":{\"message\":\"alyx top-p proxy upstream timeout: upstream timeout after 3"
+      "detail": "status=504 ms=302 body={\"error\":{\"message\":\"alyx top-p proxy upstream timeout: upstream timeout after 3"
     },
     {
       "name": "I5.9 超时后代理仍可服务",
@@ -112,7 +112,7 @@
     {
       "name": "I6.1 端口占用时第二个代理降级 inactive 不抛错",
       "pass": true,
-      "detail": "a=true:43243 b=false"
+      "detail": "a=true:43643 b=false"
     },
     {
       "name": "I6.2 端口冲突不影响首个代理",
@@ -157,12 +157,12 @@
     {
       "name": "I8.1 直接/相对/符号链接路径均命中保护",
       "pass": true,
-      "detail": "c1=true c2=true c3=true c4=true"
+      "detail": "c1=true c2=true c3=true c4=true identity=true soul=true"
     },
     {
-      "name": "I8.2 人格目录内非受保护文件不误拦（白名单精确）",
+      "name": "I8.2 人格目录内普通文件不误拦（白名单精确）",
       "pass": true,
-      "detail": "notes=false identity=false"
+      "detail": "notes=false"
     },
     {
       "name": "I8.3 bash 写保护指令拦截与只读命令放行",
@@ -177,7 +177,7 @@
     {
       "name": "I9.1 损坏 JSONL/提案文件不崩溃且跳过坏行",
       "pass": true,
-      "detail": "tierLen=1 propLen=0 id=m-my1ad9o8-3d7f"
+      "detail": "tierLen=1 propLen=0 id=m-my1if1hn-866a"
     },
     {
       "name": "I9.2 损坏 state.json 回退默认情绪",

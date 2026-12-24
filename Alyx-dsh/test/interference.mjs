@@ -333,8 +333,9 @@ function bunParallel(scripts) {
   const c4 = classifyTarget(H, path.join(H, "memory/episodes.jsonl"), base);
   const c5 = classifyTarget(H, "link-to-alyx/notes.txt", base);
   const c6 = classifyTarget(H, path.join(H, "IDENTITY.md"), base);
-  check("I8.1 直接/相对/符号链接路径均命中保护", c1.protected && c2.protected && c3.protected && c4.protected, `c1=${c1.protected} c2=${c2.protected} c3=${c3.protected} c4=${c4.protected}`);
-  check("I8.2 人格目录内非受保护文件不误拦（白名单精确）", c5.protected === false && c6.protected === false, `notes=${c5.protected} identity=${c6.protected}`);
+  const c7 = classifyTarget(H, path.join(H, "SOUL.md"), base);
+  check("I8.1 直接/相对/符号链接路径均命中保护", c1.protected && c2.protected && c3.protected && c4.protected && c6.protected && c7.protected, `c1=${c1.protected} c2=${c2.protected} c3=${c3.protected} c4=${c4.protected} identity=${c6.protected} soul=${c7.protected}`);
+  check("I8.2 人格目录内普通文件不误拦（白名单精确）", c5.protected === false, `notes=${c5.protected}`);
 
   const bashCases = [
     ["echo x >> .alyx/RULES.md", true],

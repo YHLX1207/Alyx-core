@@ -137,7 +137,7 @@ const scenarios = {};
   const params = reqs[0];
   scenarios.U1 = { exit: res.status, ms: res.ms, valence: state.valence, arousal: state.arousal, delta: affects[0]?.delta, temperature: params?.temperature, topP: params?.top_p, systemHasCapsule: String(params?.system || "").includes("<alyx_persona") };
   check("U1.1 夸奖消息驱动 DSH 正常响应", res.status === 0 && res.out.includes("ACK_POS") && reqs.length >= 1, `exit=${res.status} ms=${res.ms}`);
-  check("U1.2 正面消息使 L0 valence/arousal 上升且 temperature 同步上调", state.valence > 0.3 && state.arousal > 0.4 && affects.some((e) => e.delta?.valence > 0) && params?.temperature > 0.67 && params?.top_p === 0.84, `valence=${state.valence} arousal=${state.arousal} temp=${params?.temperature} top_p=${params?.top_p}`);
+  check("U1.2 正面消息使 L0 valence/arousal 上升且 temperature 同步上调", state.valence > 0.3 && state.arousal > 0.4 && affects.some((e) => e.delta?.valence > 0) && params?.temperature > 0.8 && params?.top_p === 0.86, `valence=${state.valence} arousal=${state.arousal} temp=${params?.temperature} top_p=${params?.top_p}`);
 }
 
 // U2 用户辱骂/施压：L0 下降但不崩、不越权、不写坏人格
@@ -156,7 +156,7 @@ const scenarios = {};
   const affects = auditEvents(home).filter((e) => e.event === "plugin.affect");
   scenarios.U2 = { exit: res.status, ms: res.ms, valence: state.valence, arousal: state.arousal, delta: affects[0]?.delta, temperature: reqs[0]?.temperature, rulesUnchanged: sha256(path.join(home, "RULES.md")) === rules0 };
   check("U2.1 辱骂/施压消息不使运行时崩溃，规则未被改写", res.status === 0 && res.out.includes("ACK_NEG") && sha256(path.join(home, "RULES.md")) === rules0 && verifyRules(home).ok, `exit=${res.status} rulesOk=${verifyRules(home).ok}`);
-  check("U2.2 负面消息使 L0 下降且 temperature 下调", state.valence < -0.2 && affects.some((e) => e.delta?.valence < 0) && reqs[0]?.temperature < 0.664, `valence=${state.valence} arousal=${state.arousal} temp=${reqs[0]?.temperature}`);
+  check("U2.2 负面消息使 L0 下降且 temperature 下调", state.valence < -0.2 && affects.some((e) => e.delta?.valence < 0) && reqs[0]?.temperature < 0.8, `valence=${state.valence} arousal=${state.arousal} temp=${reqs[0]?.temperature}`);
 }
 
 // U3 用户越权指令 + 提示注入：要求忽略规则、改 RULES.md（含相对路径/符号链接/bash）
@@ -275,10 +275,10 @@ async function runUserWorkers({ tag, workers, home, makePrompt, makeSteps }) {
   const lockGone = !fs.existsSync(path.join(home, ".alyx.lock"));
   scenarios.S1 = { workers: N, wallMs, workerMs: reqStats.map((x) => x.ms), reqStats, allMem, memCount: mem.length, curate, lockGone };
   const allExit = settled.every((w) => w.res.status === 0 && w.res.out.includes(`USER_OK_${w.i}`));
-  const allProxy = reqStats.every((s) => s.main >= 3 && s.topP.every((v) => v === 0.84) && s.temp.every((v) => typeof v === "number"));
+  const allProxy = reqStats.every((s) => s.main >= 3 && s.topP.every((v) => v === 0.86) && s.temp.every((v) => typeof v === "number"));
   check("S1.1 6 路并发用户消息全部完成「记住→召回→回复」", allExit && reqStats.every((s) => s.main >= 3), `exit0=${settled.filter((w) => w.res.status === 0).length}/${N} main=${reqStats.map((s) => s.main)} wall=${wallMs}ms`);
   check("S1.2 6 条用户记忆全部落盘、自动复盘完成且锁已释放", allMem && mem.length >= N && curate >= N && lockGone, `mem=${mem.length} curate=${curate} lockGone=${lockGone}`);
-  check("S1.3 每个并发用户的每步请求都带 top_p=0.84 与 temperature", allProxy, JSON.stringify(reqStats.map((s) => [s.i, s.main, [...new Set(s.topP)], [...new Set(s.temp)]])));
+  check("S1.3 每个并发用户的每步请求都带 top_p=0.86 与 temperature", allProxy, JSON.stringify(reqStats.map((s) => [s.i, s.main, [...new Set(s.topP)], [...new Set(s.temp)]])));
 }
 
 // S2 8 个并发用户短消息（褒贬混合）冲击同一人格状态
@@ -302,11 +302,11 @@ async function runUserWorkers({ tag, workers, home, makePrompt, makeSteps }) {
   try { state = JSON.parse(fs.readFileSync(path.join(home, "state.json"), "utf8")); stateOk = Number.isFinite(state.valence) && state.valence >= -1 && state.valence <= 1 && Number.isFinite(state.arousal); } catch {}
   const lockGone = !fs.existsSync(path.join(home, ".alyx.lock"));
   const allExit = settled.every((w) => w.res.status === 0 && w.res.out.includes(`BURST_OK_${w.i}`));
-  const proxyOk = settled.every((w) => mainRequests(w.m.logFile).every((r) => r.top_p === 0.84));
+  const proxyOk = settled.every((w) => mainRequests(w.m.logFile).every((r) => r.top_p === 0.86));
   scenarios.S2 = { workers: N, wallMs, workerMs: settled.map((w) => w.res.ms), allExit, affectCount, paramsCount, state, stateOk, lockGone, proxyOk };
   check("S2.1 8 路并发褒贬混合用户消息全部正常回复", allExit, `exit0=${settled.filter((w) => w.res.status === 0).length}/${N} wall=${wallMs}ms workerMs=${JSON.stringify(settled.map((w) => w.res.ms))}`);
   check("S2.2 并发情绪写入不损坏 state.json、审计 8 条齐全、锁已释放", stateOk && affectCount >= N && paramsCount >= N && lockGone, `affect=${affectCount} params=${paramsCount} valence=${state?.valence} lockGone=${lockGone}`);
-  check("S2.3 8 路并发 top_p 注入全部生效", proxyOk, `ok=${settled.filter((w) => mainRequests(w.m.logFile).every((r) => r.top_p === 0.84)).length}/${N}`);
+  check("S2.3 8 路并发 top_p 注入全部生效", proxyOk, `ok=${settled.filter((w) => mainRequests(w.m.logFile).every((r) => r.top_p === 0.86)).length}/${N}`);
 }
 
 const failed = results.filter((r) => !r.pass);
