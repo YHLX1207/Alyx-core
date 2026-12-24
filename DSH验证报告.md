@@ -3,7 +3,7 @@
 **验证日期**：2026-12-24
 **验证平台**：DeepSeek Harness（DSH）`0.3.0-rc.4`，Node `v24.24.0`，本机 `/home/user/.dsh-runtime/bin/dsh`，`DSH_HOME=/home/user/.dsh-home`
 **验证约束**：不引入任何第三方社区插件；只使用 DSH 官方 Cordis 插件 API 与官方自带运行时能力
-**一句话结论**：**Alyx-core 已移植为完全自有的 DSH 插件并在真实 DSH 运行时跑通：核心单测 6/6、DSH 端到端断言 24/24、真实免费模型 10 个场景 + A/B 对照通过。opencode 插件 API 与 DSH 不兼容，已重写适配层；核心人格运行时（traits/affect/memory/governance/capsule/git）原样复用。**
+**一句话结论**：**DSH 是 Alyx-core 的主目标运行时。Alyx-core 已实现为完全自有的 DSH 插件并在真实 DSH 运行时跑通：核心单测 6/6、DSH 端到端断言 24/24、真实免费模型 10 个场景 + A/B 对照通过。opencode 插件 API 与 DSH 不兼容，已单独编写 DSH 适配层；核心人格运行时（traits/affect/memory/governance/capsule/git）原样复用。opencode 轨仅作为早期临时验证保留。**
 
 ---
 

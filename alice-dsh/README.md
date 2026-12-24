@@ -1,8 +1,8 @@
-# alyx-core-dsh（DSH 验证轨）
+# alyx-core-dsh（Alyx-core 主实现 · DSH 插件）
 
-**Alyx / 爱丽丝**在 **DeepSeek Harness（DSH）0.3.0-rc.4** 上的**完全自有**插件实现：不引入任何第三方社区插件，只用 DSH 官方开放的 Cordis 插件 API（`systemPrompt` / `tools` / `guard` / `agent/*` 事件）。核心人格运行时（traits / affect / memory / governance / capsule / init / cli）与 `alice-opencode/` 共用同一套文件级实现。
+**Alyx / 爱丽丝**在 **DeepSeek Harness（DSH）0.3.0-rc.4** 上的**完全自有**插件实现：**DSH 是本项目的主目标运行时**；不引入任何第三方社区插件，只用 DSH 官方开放的 Cordis 插件 API（`systemPrompt` / `tools` / `guard` / `agent/*` 事件）。核心人格运行时（traits / affect / memory / governance / capsule / init / cli）与 `alice-opencode/` 共用同一套文件级实现。
 
-> 关系：`alice-opencode/` 是 opencode 1.4.6 验证轨；`alice-dsh/` 是按用户要求新增的 DSH 验证轨，两者互不替代。
+> 关系：`alice-dsh/` 是主实现；`alice-opencode/` 是早期按临时要求做的 opencode 1.4.6 历史验证轨，仅作对照保留，后续改动默认以 DSH 为准。
 
 ## 目录
 

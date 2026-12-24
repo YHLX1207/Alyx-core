@@ -1,8 +1,9 @@
 # Alyx-core
 
-**Alyx / 爱丽丝**：**完全自有**的人格运行时插件，提供两个验证轨：
-- `alice-opencode/`：基于 [opencode](https://opencode.ai) 1.4.6（零第三方运行时依赖）
-- `alice-dsh/`：基于 DeepSeek Harness（DSH）0.3.0-rc.4（只用官方 Cordis 插件 API，不引入任何第三方社区插件）
+**Alyx / 爱丽丝**：面向 **DeepSeek Harness（DSH）** 的**完全自有**人格运行时插件。
+
+- **主实现**：`alice-dsh/` — 运行于 DSH `0.3.0-rc.4`，只使用 DSH 官方 Cordis 插件 API（`systemPrompt` / `tools` / `guard` / `agent/*` 事件），不引入任何第三方社区插件。
+- **历史验证轨**：`alice-opencode/` — 早期按临时要求做的 opencode 1.4.6 验证实现，仅作对照保留，**不是主目标运行时**。
 
 目标：让“人格”成为可审计、可回滚、分层演化的运行时对象，而不是一段写死的 prompt。
 
@@ -10,28 +11,43 @@
 
 | 路径 | 说明 |
 |---|---|
-| `alice-opencode/` | opencode 插件工程、persona seed、测试与运行脚本 |
-| `alice-opencode/src/` | `store / traits / affect / memory / governance / capsule / plugin / cli / init` |
-| `alice-opencode/.opencode/plugin/alice.ts` | opencode 自动发现的插件入口 |
-| `alice-opencode/test/` | 单元/契约测试（31）、e2e（22，mock 模型）、supervisor 恢复测试（4） |
-| `alice-dsh/` | DSH 插件工程（自有适配层 `src/dsh-plugin.ts` + 共用核心），单测 6/6、DSH e2e 24/24 |
-| `验证报告.md` | opencode 轨方案逐项验证报告（文献核查、架构、测试结果、缺陷与边界） |
-| `DSH验证报告.md` | DSH 轨适配、24 条端到端断言、真实免费模型 10 场景 + A/B 对照与兼容性差异 |
-| `真实模型验证-OFM免费模型.md` | opencode 轨通过 Our Free Model 免费通道接入真实模型的记录 |
+| `alice-dsh/` | **主实现**：DSH 插件工程（自有适配层 `src/dsh-plugin.ts` + 自有人格运行时核心），单测 6/6、DSH e2e 24/24、真实免费模型 10 场景 + A/B |
+| `alice-dsh/cordis.patch.yml` | DSH bundle patch，仅挂载 `alyx-core-dsh` 一个自有插件 |
+| `alice-dsh/src/dsh-plugin.ts` | DSH 适配层：系统提示 section、4 个工具、`ctx.tools.guard`、温度/情绪/自动复盘事件 |
+| `alice-dsh/src/{store,traits,affect,memory,governance,capsule,init,cli}.ts` | 自有人格运行时核心 |
+| `alice-dsh/test/` | 核心单测（6）与 DSH 真实进程端到端（24） |
+| `DSH验证报告.md` | **主验证报告**：DSH 适配、24 条端到端断言、真实免费模型 10 场景 + A/B、兼容性差异与边界 |
+| `alice-opencode/` | 历史验证轨（opencode 1.4.6），单测 31/31、e2e 22/22、supervisor 4/4，仅作对照 |
+| `验证报告.md`、`真实模型验证-OFM免费模型.md` | opencode 历史验证轨的记录 |
 | `Alyx-core.zip` | 源码与验证记录打包（便于离线交付） |
 
-## 设计要点
+## 设计要点（DSH 主实现）
 
-- **L1 特质**：OCEAN 五维；漂移公式 `t' = clip(t + η·signal − ρ·(t − prior), 0, 1)`；映射为 `temperature / topP / exploration / planDepth / impulseInhibition / lossAversion / socialInitiative`。
-- **L0 情绪**：效价半衰期 90min、唤醒 45min；只写运行态 `state.json`（gitignore），不污染持久人格。
+- **L1 特质**：OCEAN 五维；漂移公式 `t' = clip(t + η·signal − ρ·(t − prior), 0, 1)`；映射为 `temperature / topP / exploration / planDepth / impulseInhibition / lossAversion / socialInitiative`（DSH 请求层目前只注入 `temperature`，`topP` 记录在审计中）。
+- **L0 情绪**：效价半衰期 90min、唤醒 45min；只写运行态 `state.json`（被 gitignore），不污染持久人格；DSH 通过 `agent/pre-step` 更新。
 - **L2 关系与风格**：按对象（主人 / 其他人）索引的依恋参数与表达风格。
 - **记忆分层 M1–M4**：预算 400 / 600 / 400 / 0 tokens；升格门槛命中 ≥3 写入 `MEMORY.md`（带 `hits / source / git 提交`）；pinned 正史最多 6 条 / 1100 字。
-- **治理层**：`RULES.md` 哈希封印 + 每轮校验；`alice_propose` 只入队，owner 在会话外 `alice approve / reject / rollback`；`tool.execute.before` 与 `permission.ask` 拦截对受保护文件的 write/edit/bash，全部记入 `audit.log`。
-- **opencode 钩子**：`experimental.chat.system.transform`、`chat.message`、`chat.params`、`tool.execute.before`、`permission.ask`、`event(session.idle)`，以及 4 个只读/受控工具：`alice_status / alice_recall / alice_remember / alice_propose`（**无 approve/rollback**）。
+- **治理层**：`RULES.md` 哈希封印 + 每轮校验；`alice_propose` 只入队，owner 在会话外 `alice approve / reject / rollback`；DSH 的 `ctx.tools.guard`（单调拒绝）拦截 `write / edit / apply_patch / bash` 对受保护文件的改写，全部记入 `audit.log`。
+- **DSH 接入点**：`ctx.systemPrompt.section` 注入胶囊；`ctx.tools.register` 注册 `alice_status / alice_recall / alice_remember / alice_propose`（**无 approve/rollback**）；`agent/request` 注入温度；`agent/pre-step` 更新情绪；`agent/turn-stopping` 自动复盘。
 
-## 快速开始
+## 快速开始（DSH）
 
-### opencode 轨
+```bash
+export PATH=~/.dsh-runtime/bin:/opt/nodejs/24/bin:$PATH
+export DSH_HOME=~/.dsh-home
+cd alice-dsh
+dsh plugin --profile headless add ./     # 首次安装（或已装则跳过）
+
+bun test test/unit.test.ts               # 6/6
+DSH_HOME=$DSH_HOME node test/e2e.mjs     # 24/24（真实 DSH 进程 + mock 模型）
+
+bun bin/alice.ts init --home .alice-dsh
+export ALICE_HOME=$PWD/.alice-dsh
+export OFM_API_KEY=...                   # ~/.ofm-data/settings.json 的 forwardKey
+dsh --profile headless --json "请调用 alice_status 看当前人格参数"
+```
+
+### 历史验证轨（非主目标）：opencode
 
 ```bash
 cd alice-opencode
@@ -49,35 +65,21 @@ export ALICE_HOME=$PWD/.alice
 opencode run -m <provider>/<model> "你好，请介绍一下你自己"
 ```
 
-### DSH 轨
-
-```bash
-export PATH=~/.dsh-runtime/bin:/opt/nodejs/24/bin:$PATH
-export DSH_HOME=~/.dsh-home
-cd alice-dsh
-dsh plugin --profile headless add ./     # 首次安装（或已装则跳过）
-bun test test/unit.test.ts               # 6/6
-DSH_HOME=$DSH_HOME node test/e2e.mjs     # 24/24（真实 DSH 进程 + mock 模型）
-bun bin/alice.ts init --home .alice-dsh
-export ALICE_HOME=$PWD/.alice-dsh
-dsh --profile headless --json "请调用 alice_status 看当前人格参数"
-```
-
 ### 接入 Our Free Model（可选，免费模型）
 
 ```bash
 npm i -g our-free-model-standalone@1.2.7
 ofm --no-open --port 18900 --data-dir ~/.ofm-data
-# opencode.json 中新增 openai-compatible provider 指向 http://127.0.0.1:18900/v1
+# $DSH_HOME/profiles/headless/cordis.patch.yml 中配置 openai-completions 路由指向 http://127.0.0.1:18900/v1
 export OFM_API_KEY=...   # 来自 ~/.ofm-data/settings.json 的 forwardKey
-opencode run -m ofm/kilo-auto/free "请调用 alice_status 看当前人格参数"
+dsh --profile headless --json "请调用 alice_status 看当前人格参数"
 ```
 
 ## 验证结果摘要
 
-- opencode 轨：单元/契约 **31/31**（222 断言）；e2e **22/22**；supervisor **4/4**（SIGKILL 后 579ms 恢复）
-- DSH 轨：单元 **6/6**（36 断言）；DSH 真实进程端到端 **24/24**；真实免费模型 10 场景 + A/B 对照通过
-- 人格胶囊：opencode 约 1154 tokens；DSH 首轮 system 约 5.1k 字符（含 DSH 自身系统指令）
+- **DSH 主实现**：单元 **6/6**（36 断言）；DSH 真实进程端到端 **24/24**；真实免费模型 10 场景 + A/B 对照通过
+- 历史 opencode 轨：单元/契约 **31/31**（222 断言）；e2e **22/22**；supervisor **4/4**（SIGKILL 后 579ms 恢复）
+- 人格胶囊：DSH 首轮 system 约 5.1k 字符（含 DSH 自身系统指令）；opencode 约 1154 tokens
 - 真实模型（`kilo-auto/free` → Upstage Solar Mini 4.5，2026-12-24）：两轨共 17 个真实场景通过；期间发现并修复 3 个缺陷：
   1. `rollback` 遇到新增文件的审批提交失败 → 审批提交改为限定路径，回滚按 `A/M` 状态分别删除/检出；
   2. 守卫只覆盖活跃 `ALICE_HOME` → 现在任何同时含 `RULES.sha256` 与 `audit.log` 的人格目录均受保护；
@@ -85,6 +87,6 @@ opencode run -m ofm/kilo-auto/free "请调用 alice_status 看当前人格参数
 
 ## 安全与边界
 
-- `RULES.md` 只读依赖“哈希校验 + 工具守卫 + OS 只读权限兜底”；bash 守卫为启发式正则，生产部署应再加文件系统只读权限。
-- opencode 免费/公共通道（OpenCode Zen、Kilo 免费池）可能限流波动；Kilo 免费池 prompt 可能被上游记录，勿用于敏感内容。
-- 行为级效果目前仅验证单模型单次会话；统计意义上的 OCEAN 风格差异仍需固定情境 × 多次采样盲评。
+- `RULES.md` 只读依赖“哈希校验 + 工具守卫 + OS/沙箱兜底”；DSH 建议把 `ALICE_HOME` 放在 workspace 之外以叠加 DSH workspace-write 沙箱；bash 守卫为启发式正则，生产部署仍应再加文件系统只读权限。
+- OFM / Kilo 免费池可能限流波动；Kilo 免费池 prompt 可能被上游记录，勿用于敏感内容。
+- 行为级效果目前仅验证单模型单次/少轮会话；统计意义上的 OCEAN 风格差异仍需固定情境 × 多次采样盲评。
