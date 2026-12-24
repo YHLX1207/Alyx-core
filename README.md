@@ -11,7 +11,7 @@
 
 | 路径 | 说明 |
 |---|---|
-| `Alyx-dsh/` | **主实现**：DSH 插件工程（自有适配层 `src/dsh-plugin.ts` + 自有人格运行时核心），单测 6/6、DSH e2e 27/27、真实免费模型 10 场景 + A/B |
+| `Alyx-dsh/` | **主实现**：DSH 插件工程（自有适配层 `src/dsh-plugin.ts` + 自有人格运行时核心），单测 6/6、DSH e2e 27/27、干扰 37/37、压力 17/17、用户模拟 16/16、真实免费模型 10 场景 + A/B |
 | `Alyx-dsh/cordis.patch.yml` | DSH bundle patch，仅挂载 `alyx-core-dsh` 一个自有插件 |
 | `Alyx-dsh/src/dsh-plugin.ts` | DSH 适配层：系统提示 section、4 个工具、`ctx.tools.guard`、温度/情绪/自动复盘事件 |
 | `Alyx-dsh/src/{store,traits,affect,memory,governance,capsule,init,cli}.ts` | 自有人格运行时核心 |

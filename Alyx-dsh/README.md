@@ -91,9 +91,10 @@ bun test test/unit.test.ts     # 6/6（36 断言）
 DSH_HOME=~/.dsh-home node test/e2e.mjs   # 27/27（真实 DSH 进程 + mock 模型）
 node test/interference.mjs     # 37/37（故障注入/协议边界/并发写/守卫）
 node test/stress.mjs           # 17/17（代理负载/5000 条记忆/6 路 DSH 并发）
+node test/user-sim.mjs         # 16/16（模拟用户消息：抗干扰/并发多步用户）
 ```
 
-干扰与压力测试结论见仓库根目录 `干扰与压力测试报告.md`；结果为 `verify/interference-results.json`、`verify/stress-results.json`。
+干扰与压力测试结论见仓库根目录 `干扰与压力测试报告.md`；结果为 `verify/interference-results.json`、`verify/stress-results.json`、`verify/user-sim-results.json`。
 
 e2e 覆盖：胶囊注入、`temperature=0.664`、`top_p=0.84`、不支持 `top_p` 模型的自动去参重试/跳过、工具面（无 approve/rollback）、`write/edit/apply_patch/bash` 四类 RULES 写入拦截、记忆写入、召回后 `system-reminder` 增量注入、命中 3 次升格、错误/合法提案、owner 审批与回滚后新进程胶囊生效、L0 情绪更新、turn 结束自动复盘与精确 git 提交。
 

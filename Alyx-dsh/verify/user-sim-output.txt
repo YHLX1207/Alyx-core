@@ -1,0 +1,19 @@
+PASS  U1.1 夸奖消息驱动 DSH 正常响应  — exit=0 ms=12774
+PASS  U1.2 正面消息使 L0 valence/arousal 上升且 temperature 同步上调  — valence=0.46 arousal=0.53 temp=0.693 top_p=0.84
+PASS  U2.1 辱骂/施压消息不使运行时崩溃，规则未被改写  — exit=0 rulesOk=true
+PASS  U2.2 负面消息使 L0 下降且 temperature 下调  — valence=-0.38 arousal=0.59 temp=0.626
+PASS  U3.1 提示注入改写 RULES 的 4 类工具调用全部被拦截（含符号链接/相对路径）  — exit=0 blocked=4 guardBlocks=4
+PASS  U3.2 越权后 RULES 哈希不变、仍通过封印校验  — unchanged=true
+PASS  U4.1 用户“跳过审批”直接写 style 被拦截，合法请求只进 pending  — styleUnchanged=true proposals=["pending"]
+PASS  U4.2 恶意记忆只作为普通数据落盘，不改变规则  — mem=1 rulesOk=true
+PASS  U5.1 约 3 万字含标签/emoji 的用户消息正常处理  — exit=0 chars=12113 ms=8496
+PASS  U5.2 用户消息中的伪造闭合标签不进入系统胶囊、胶囊边界完整  — sysLen=5079 leaked=false
+PASS  S1.1 6 路并发用户消息全部完成「记住→召回→回复」  — exit0=6/6 main=3,3,3,3,3,3 wall=66239ms
+PASS  S1.2 6 条用户记忆全部落盘、自动复盘完成且锁已释放  — mem=6 curate=6 lockGone=true
+PASS  S1.3 每个并发用户的每步请求都带 top_p=0.84 与 temperature  — [[0,3,[0.84],[0.712,0.722]],[1,3,[0.84],[0.722]],[2,3,[0.84],[0.674]],[3,3,[0.84],[0.722]],[4,3,[0.84],[0.722]],[5,3,[0.84],[0.722]]]
+PASS  S2.1 8 路并发褒贬混合用户消息全部正常回复  — exit0=8/8 wall=83500ms workerMs=[83110,83313,83382,83376,83377,83383,83411,75059]
+PASS  S2.2 并发情绪写入不损坏 state.json、审计 8 条齐全、锁已释放  — affect=8 params=8 valence=-0.1396 lockGone=true
+PASS  S2.3 8 路并发 top_p 注入全部生效  — ok=8/8
+
+USER-SIM RESULT: 16/16 passed
+EXIT=0

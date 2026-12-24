@@ -10,3 +10,6 @@
 # 压力/干扰测试临时现场
 Alyx-dsh/verify/stress-run/
 Alyx-dsh/verify/e2e-run/
+
+# 用户模拟测试临时现场
+Alyx-dsh/verify/user-sim-run/

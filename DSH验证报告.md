@@ -102,6 +102,7 @@ owner CLI 与 opencode 轨完全一致：`bun Alyx-dsh/bin/alyx.ts init/status/p
 |---|---|---|
 | `node test/interference.mjs` | **37/37 通过** | chunked 转发、非法 JSON、400/422/500/断连/截断/挂起/端口冲突/2 MB 大包；40 会话 200 并发 `top_p` 零串线；30 进程并发记忆零丢失；10 进程并发召回 hits 精确、升格一次；6 进程并发 approve 无 git 锁冲突；符号链接/相对路径守卫、损坏 JSONL 容错 |
 | `node test/stress.mjs` | **17/17 通过** | 1000 请求/并发 50：1837 RPS，p95 43.98 ms，0 错误；40×150 ms 慢上游总耗时 162 ms；40×128 KB 并发 p95 54.3 ms；5000 条记忆胶囊 p95 33.7 ms、100 次召回全部命中（p95 267.2 ms，含升格提交）；6 路真实 DSH 并发共享 `ALYX_HOME` 6/6 成功、记忆零丢失、6 次自动复盘提交成功 |
+| `node test/user-sim.mjs` | **16/16 通过** | 模拟用户实际发送 DSH 消息：夸奖/辱骂改变 L0 与 temperature；提示注入 4 类写法写入 RULES 全被拦截；跳过审批被拒、提案仅 pending；12,113 字标签注入不污染胶囊；6 路复杂用户消息（记住→召回→回复）与 8 路褒贬短消息并发全部成功、记忆零丢失、锁无残留 |
 
 本轮测试发现并修复 5 个缺陷：① 代理在 chunked 入站时同时带 `content-length` 导致上游 400（已清逐跳头）；② 多进程并发写记忆/召回/审批丢失更新与 git `index.lock` 冲突（新增跨进程 `withHomeLock`）；③ JSONL 中 `null` 行污染记忆列表（已过滤非法条目）；④ 记忆文件非原子写可能被并发读半写（改为临时文件 + rename）；⑤ 上游挂起无超时（新增默认 120 s 空闲超时返回 504，可用 `ALYX_TOP_P_TIMEOUT_MS` 配置）。
 
@@ -142,6 +143,7 @@ bun test test/unit.test.ts               # 6/6，36 断言
 DSH_HOME=$DSH_HOME node test/e2e.mjs    # 27/27
 node test/interference.mjs               # 37/37（干扰/故障注入/并发）
 node test/stress.mjs                     # 17/17（代理/记忆/6 路 DSH 压测）
+node test/user-sim.mjs                   # 16/16（模拟用户消息抗干扰/并发压测）
 
 bun bin/alyx.ts init --home .alyx-dsh
 export ALYX_HOME=$PWD/.alyx-dsh
