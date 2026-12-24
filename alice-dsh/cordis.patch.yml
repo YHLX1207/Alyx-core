@@ -1,0 +1,4 @@
+# alyx-core-dsh bundle patch: 只挂载一个完全自有的 Cordis 插件，不引入任何第三方社区插件。
+- insert:
+    - id: alice-persona
+      name: alyx-core-dsh

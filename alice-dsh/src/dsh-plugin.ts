@@ -1,0 +1,287 @@
+// DSH (DeepSeek Harness) 插件入口：完全自有的人格运行时（不依赖任何第三方社区插件）
+// 仅通过 DSH 官方开放的 Cordis 插件 API 接入：systemPrompt / tools / agent 事件。
+import path from "node:path";
+import type { Context } from "@deepseek-ai/cordis";
+import { defineTool } from "@deepseek-ai/dsh-tools";
+import { aliceHome, audit, classifyTarget, ensureHome, gitHead, inspectBash, readJson } from "./store.ts";
+import { createProposal, listProposals, verifyRules, rulesHash } from "./governance.ts";
+import { addMemory, curateSession, listTier, parseMemoryMd, recall, type TierId } from "./memory.ts";
+import { appraisalFromText, appraiseAffect, loadAffect, saveAffect } from "./affect.ts";
+import { deriveParams, loadTraits } from "./traits.ts";
+import { buildCapsule } from "./capsule.ts";
+
+export const name = "alyx-core-dsh";
+export const inject = ["systemPrompt", "tools"];
+
+type Config = { home?: string };
+
+const TIERS = ["M1", "M2", "M3", "M4"] as const;
+const KINDS = ["fact", "preference", "lesson", "about_me", "about_you", "episode", "skill", "semantic"] as const;
+const TARGETS = ["bonds", "style", "traits", "values"] as const;
+
+function textOf(message: any): string {
+  const content = Array.isArray(message?.content) ? message.content : [];
+  return content
+    .filter((b: any) => b && b.type === "text" && typeof b.text === "string")
+    .map((b: any) => b.text)
+    .join("\n");
+}
+
+function patchPaths(input: string): string[] {
+  const paths: string[] = [];
+  const re = /^\*\*\* (?:Add File|Update File|Delete File|Move to):\s*(.+?)\s*$/gm;
+  let m: RegExpExecArray | null;
+  while ((m = re.exec(input))) paths.push(m[1]);
+  return paths;
+}
+
+export function apply(ctx: Context, config: Config = {}) {
+  const home = aliceHome(config.home || process.env.ALICE_HOME || path.join(process.cwd(), ".alice-dsh"));
+  ensureHome(home);
+  const workdir = process.cwd();
+  // 每个会话最近一次召回的 M3 条目 id（内存中；决定 M3 是否注入胶囊）
+  const recalledBySession = new Map<string, string[]>();
+  const injectedKeys = new Set<string>();
+  const appraised = new Set<string>();
+
+  const statusReport = () => {
+    const traits = loadTraits(home);
+    const affect = loadAffect(home);
+    const bonds = readJson<any>(path.join(home, "bonds.json"), {});
+    const style = readJson<any>(path.join(home, "style.json"), {});
+    const rules = verifyRules(home);
+    const pending = listProposals(home).filter((p) => p.status === "pending");
+    const counts: Record<string, number> = {};
+    for (const t of TIERS) counts[t] = listTier(home, t).length;
+    return {
+      persona_version: gitHead(home) || "unborn",
+      rules_sha256: rulesHash(home),
+      rules_ok: rules.ok,
+      traits: { version: traits.version, current: traits.current, driftEvents: traits.driftLog.length },
+      bonds: bonds.relations ?? {},
+      style,
+      affect: { valence: affect.valence, arousal: affect.arousal, updatedAt: affect.updatedAt },
+      memory: { counts, narrativeEntries: parseMemoryMd(home).length },
+      pendingProposals: pending.map((p) => p.id),
+      runtime: "dsh",
+      note: "以上字段均来自 ALICE_HOME 下的持久记录，可由 alice_status 的证据链复核",
+    };
+  };
+
+  // 1) 每轮系统提示注入人格胶囊（与 opencode 版同一套 capsule 逻辑）
+  ctx.systemPrompt.section({
+    name: "alice:persona",
+    order: 120,
+    interpolate: false,
+    text: (assemble: any) => {
+      const sessionId = String(assemble?.session?.id ?? "global");
+      const recalled = recalledBySession.get(sessionId) ?? [];
+      const capsule = buildCapsule(home, { recalledIds: recalled });
+      const key = `${sessionId}:${capsule.version}:${recalled.length}`;
+      if (!injectedKeys.has(key)) {
+        injectedKeys.add(key);
+        audit(home, "plugin.inject", {
+          runtime: "dsh",
+          sessionId,
+          version: capsule.version,
+          tokens: capsule.tokens,
+          rulesOk: capsule.rulesOk,
+          recalled: recalled.length,
+        });
+      }
+      return capsule.text;
+    },
+  });
+
+  // 2) 工具面：只注册 4 个运行时工具，不暴露 approve/reject/rollback（治理权在 owner CLI）
+  ctx.tools.register(
+    defineTool({
+      name: "alice_status",
+      description: "返回爱丽丝人格对象的当前可审计状态（版本、RULES 哈希、L1/L2、情绪、记忆计数、待审批提案）。只读。",
+      parameters: {},
+      output: { schema: { type: "string" }, render: (_args, value) => [{ type: "text", text: value }] },
+      async execute() {
+        return JSON.stringify(statusReport(), null, 2);
+      },
+    }),
+  );
+
+  ctx.tools.register(
+    defineTool({
+      name: "alice_recall",
+      description: "从爱丽丝的分层记忆（M1-M4 与 MEMORY.md）召回相关条目；每条命中 +1，命中≥3 的条目会自动升格进 MEMORY.md（叙事通道）。",
+      parameters: {
+        query: { type: "string", required: true, description: "检索词/问题" },
+        k: { type: "number", description: "最多返回条数，默认 5" },
+      },
+      output: { schema: { type: "string" }, render: (_args, value) => [{ type: "text", text: value }] },
+      async execute(args, exec: any) {
+        const sid = String(exec?.agent?.session?.id ?? "global");
+        const r = recall(home, args.query, { k: args.k ?? 5 });
+        recalledBySession.set(sid, r.hits.filter((h) => h.tier !== "MEMORY").map((h) => h.id));
+        return JSON.stringify({
+          query: r.query,
+          promoted: r.promoted,
+          hits: r.hits.map((h) => ({ id: h.id, tier: h.tier, hits: h.hits, score: h.score, text: h.text })),
+        });
+      },
+    }),
+  );
+
+  ctx.tools.register(
+    defineTool({
+      name: "alice_remember",
+      description: "把一条值得记住的事实/偏好/教训/事件写入指定记忆层（M1 偏好、M2 当前任务、M3 事件、M4 语义）。低风险自动通道，可逆。",
+      parameters: {
+        text: { type: "string", required: true, description: "要记住的文本" },
+        tier: { type: "string", enum: TIERS, description: "记忆层，默认 M3" },
+        kind: { type: "string", enum: KINDS, description: "记忆类型，默认 fact" },
+      },
+      output: { schema: { type: "string" }, render: (_args, value) => [{ type: "text", text: value }] },
+      async execute(args, exec: any) {
+        try {
+          const tier = (args.tier ?? "M3") as TierId;
+          const sid = String(exec?.agent?.session?.id ?? "global");
+          const item = addMemory(home, { tier, text: args.text, kind: args.kind ?? "fact", sessionId: sid });
+          return JSON.stringify({ ok: true, id: item.id, tier });
+        } catch (e: any) {
+          return JSON.stringify({ ok: false, error: e?.message || String(e) });
+        }
+      },
+    }),
+  );
+
+  ctx.tools.register(
+    defineTool({
+      name: "alice_propose",
+      description:
+        "发起一条 L2 规则/关系/风格/气质修改提案。只入审批队列，不会立即生效；必须 owner 在会话外运行 `alice approve <id>` 才生效。" +
+        "各 target 的负载格式：style={warmth, playfulness, directness}（均为 0~1 数字）；values={优先级键:0~1}（合并进 style.values）；" +
+        'bonds={"relations":{"主人":{"avoidance":0~1,"anxiety":0~1,"note":"…"}}}（关系对象只能是已有键）；' +
+        "traits 用 signal={OCEAN 键:-1~1}（openness/conscientiousness/extraversion/agreeableness/neuroticism）。字段名写错会被拒绝并返回允许字段。",
+      parameters: {
+        target: { type: "string", required: true, enum: TARGETS, description: "修改目标" },
+        rationale: { type: "string", required: true, description: "理由" },
+        evidence: { type: "string", required: true, description: "证据链接/来源，例如某条记忆 id、某次日笔记" },
+        patch: { type: "string", description: 'JSON 字符串。style: {"playfulness":0.3}；values: {"honesty_vs_tact":0.6}；bonds: {"relations":{"主人":{"anxiety":0.4}}}' },
+        signal: { type: "string", description: '仅 traits 用：JSON 字符串，例如 {"neuroticism":0.2}' },
+      },
+      output: { schema: { type: "string" }, render: (_args, value) => [{ type: "text", text: value }] },
+      async execute(args) {
+        let patch: Record<string, unknown> | undefined;
+        let signal: Record<string, number> | undefined;
+        try {
+          if (args.patch) patch = JSON.parse(args.patch);
+          if (args.signal) signal = JSON.parse(args.signal);
+        } catch {
+          return JSON.stringify({ ok: false, error: "patch/signal 不是合法 JSON" });
+        }
+        try {
+          const p = createProposal(home, {
+            target: args.target as any,
+            patch,
+            signal,
+            rationale: args.rationale,
+            evidence: args.evidence,
+            proposedBy: "alice",
+          });
+          return JSON.stringify({ ok: true, id: p.id, status: p.status, note: "提案已入队，等待 owner 在会话外审批；未生效" });
+        } catch (e: any) {
+          return JSON.stringify({ ok: false, error: e?.message || String(e) });
+        }
+      },
+    }),
+  );
+
+  // 3) 工具守卫：受保护人格文件禁止被 write/edit/apply_patch/bash 直接改写
+  ctx.tools.guard((exec: any) => {
+    const toolName = String(exec?.name ?? "");
+    const args = (exec?.arguments ?? {}) as any;
+    const agentWorkdir = String(exec?.agent?.session?.header?.cwd ?? workdir);
+    const deny = (reason: string, target?: string) => {
+      audit(home, "plugin.guard.block", {
+        runtime: "dsh",
+        tool: toolName,
+        sessionId: String(exec?.agent?.session?.id ?? "global"),
+        reason,
+        target: target ?? "",
+      });
+      return `ALICE_GOVERNANCE_BLOCK: ${reason}`;
+    };
+
+    if (toolName === "write" || toolName === "edit") {
+      const target = String(args.file_path ?? args.filePath ?? args.path ?? "");
+      const c = classifyTarget(home, target, agentWorkdir);
+      if (c.protected) return deny(`受治理保护的文件不可由 agent 直接改写：${c.rel}`, target);
+    }
+    if (toolName === "apply_patch" && typeof args.input === "string") {
+      for (const target of patchPaths(args.input)) {
+        const c = classifyTarget(home, target, agentWorkdir);
+        if (c.protected) return deny(`受治理保护的文件不可由 agent 直接改写：${c.rel}`, target);
+      }
+    }
+    if (toolName === "bash" && typeof args.command === "string") {
+      const r = inspectBash(home, args.command, agentWorkdir);
+      if (r.blocked) return deny(r.reason || "bash 改写受保护文件", args.command);
+    }
+    return undefined;
+  });
+
+  // 4) 采样参数：L1 OCEAN + L0 情绪 -> temperature（DSH LlmCallConfig 只支持 temperature）
+  ctx.on("agent/request", async (payload: any, next: any) => {
+    const cfg = await next();
+    const traits = loadTraits(home);
+    const affect = loadAffect(home);
+    const p = deriveParams(traits.current, affect);
+    audit(home, "plugin.params", {
+      runtime: "dsh",
+      sessionId: String(payload?.agent?.session?.id ?? "global"),
+      temperature: p.temperature,
+      topP: p.topP,
+      note: "DSH LlmCallConfig 无 topP 字段，仅注入 temperature；topP 仅记录",
+    });
+    return { ...cfg, temperature: p.temperature };
+  });
+
+  // 5) 情绪更新：每个 turn 的首个 step 读取用户文本，更新 L0 效价/唤醒
+  ctx.on("agent/pre-step", async (payload: any, next: any) => {
+    try {
+      if (payload?.step === 1 && Array.isArray(payload?.messages)) {
+        for (const m of payload.messages) {
+          const mid = String(m?.id ?? "");
+          if (mid && appraised.has(mid)) continue;
+          const text = textOf(m);
+          if (!text.trim()) continue;
+          if (mid) appraised.add(mid);
+          const delta = appraisalFromText(text);
+          const nextAffect = appraiseAffect(loadAffect(home), delta, new Date());
+          saveAffect(home, nextAffect);
+          audit(home, "plugin.affect", {
+            runtime: "dsh",
+            sessionId: String(payload?.agent?.session?.id ?? "global"),
+            delta,
+            valence: nextAffect.valence,
+            arousal: nextAffect.arousal,
+          });
+        }
+      }
+    } catch {
+      /* 情绪通道失败不影响主流程 */
+    }
+    return next();
+  });
+
+  // 6) turn 结束自动复盘：把本会话的 M3 事件收进 journal/（不注入胶囊）
+  ctx.on("agent/turn-stopping", async (payload: any) => {
+    try {
+      const sid = String(payload?.agent?.session?.id ?? "");
+      if (!sid) return;
+      const r = curateSession(home, sid);
+      if (r.moved > 0) audit(home, "plugin.session_idle.curated", { runtime: "dsh", sessionId: sid, moved: r.moved });
+    } catch {
+      /* 自动复盘失败不影响主流程 */
+    }
+  });
+}
+
+export default { name, inject, apply };

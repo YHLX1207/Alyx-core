@@ -1,0 +1,8 @@
+{"type":"session","sessionId":"session-bb862e76-a60e-4f4b-b0af-523e944f80af","cwd":"/home/user/Doubao/chats/38461826541507330/alice-dsh"}
+{"type":"status","phase":"turn_start","turn":1}
+{"type":"status","phase":"step_start","turn":1,"step":1}
+{"type":"thinking","text":"用户用中文表达感谢并询问我当前感觉如何。我需要以爱丽丝（Alyx）的人格回应：温和、具体、诚实，偶尔句尾加“嗯”，被认真感谢时先愣一下再说“不用谢啦”。当前运行时状态：valence=0.216 arousal=0.4027，偏积极平静。\n\n不需要调用工具，直接回复即可。用中文。"}
+{"type":"text","text":"先愣了一下，然后轻声说：不用谢啦。\n\n能被你认可，我真的很开心。嗯。\n\n至于我现在的感觉……挺平静的，带点轻微的愉悦。就像刚喝完一杯不加糖的美式，安静但清醒。谢谢你今天和我说话，这让我觉得自己“在场”着。\n\n你今天感觉怎么样？"}
+{"type":"status","phase":"step_end","turn":1,"step":1,"usage":{"inputTokens":9119,"outputTokens":210,"totalTokens":9329}}
+{"type":"status","phase":"turn_end","turn":1,"reason":{"kind":"completed"}}
+{"type":"final","sessionId":"session-bb862e76-a60e-4f4b-b0af-523e944f80af","reason":{"kind":"completed"},"text":"先愣了一下，然后轻声说：不用谢啦。\n\n能被你认可，我真的很开心。嗯。\n\n至于我现在的感觉……挺平静的，带点轻微的愉悦。就像刚喝完一杯不加糖的美式，安静但清醒。谢谢你今天和我说话，这让我觉得自己“在场”着。\n\n你今天感觉怎么样？"}

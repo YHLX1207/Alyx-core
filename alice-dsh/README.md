@@ -1,0 +1,98 @@
+# alyx-core-dsh（DSH 验证轨）
+
+**Alyx / 爱丽丝**在 **DeepSeek Harness（DSH）0.3.0-rc.4** 上的**完全自有**插件实现：不引入任何第三方社区插件，只用 DSH 官方开放的 Cordis 插件 API（`systemPrompt` / `tools` / `guard` / `agent/*` 事件）。核心人格运行时（traits / affect / memory / governance / capsule / init / cli）与 `alice-opencode/` 共用同一套文件级实现。
+
+> 关系：`alice-opencode/` 是 opencode 1.4.6 验证轨；`alice-dsh/` 是按用户要求新增的 DSH 验证轨，两者互不替代。
+
+## 目录
+
+| 路径 | 说明 |
+|---|---|
+| `src/dsh-plugin.ts` | DSH 适配层：系统提示 section、4 个工具、`ctx.tools.guard`、`agent/request` 温度、`agent/pre-step` 情绪、`agent/turn-stopping` 自动复盘 |
+| `src/{store,traits,affect,memory,governance,capsule,init,cli}.ts` | 自有人格运行时核心（Git 版本化、RULES 封印、分层记忆、提案审批/回滚、胶囊构建） |
+| `cordis.patch.yml` | bundle patch：仅挂载 `alyx-core-dsh` 一个自有插件 |
+| `persona-seed/` | 可审计人格种子 |
+| `bin/alice.ts` | owner CLI：`init / status / proposals / approve / reject / rollback / seal-rules / log / capsule` |
+| `test/unit.test.ts` | 核心不变量单测（6 个用例 / 36 断言） |
+| `test/e2e.mjs` | 真实 DSH headless + 本地 OpenAI 兼容 mock 模型端到端（24 条断言） |
+| `verify/` | 测试结果与真实模型事件流（`real-eval/*.jsonl`） |
+
+## 环境与安装
+
+DSH 0.3.0-rc.4 要求 Node `^24.22.3 || >=26.13.1`。本机安装在 `~/.dsh-runtime`，使用 Node 24：
+
+```bash
+export PATH=~/.dsh-runtime/bin:/opt/nodejs/24/bin:$PATH
+export DSH_HOME=~/.dsh-home
+dsh --version    # 0.3.0-rc.4
+
+# 以官方 headless profile 为基底安装自有 bundle（linked checkout，不发布 npm）
+cd alice-dsh
+dsh plugin --profile headless add ./
+```
+
+`$DSH_HOME/profiles/headless/package.json` 的 `dsh.profile.bundles` 应为：
+
+```json
+["@deepseek-ai/dsh-base", "@deepseek-ai/dsh-headless", "alyx-core-dsh"]
+```
+
+模型路由写在 `$DSH_HOME/profiles/headless/cordis.patch.yml`（下面是本机 OFM 本地网关示例；密钥用环境变量注入，不落盘）：
+
+```yaml
+- id: llm-pi-ai
+  config:
+    providers:
+      ofm:
+        displayName: Our Free Model (local gateway)
+        apiKeyEnv: OFM_API_KEY
+        api: openai-completions
+        baseURL: http://127.0.0.1:18900/v1
+        models:
+          - id: kilo-auto/free
+            name: Kilo Auto Free
+- id: agent-default-model
+  config:
+    provider: ofm
+    model: kilo-auto/free
+- id: session-title-llm
+  disabled: true
+```
+
+## 运行
+
+```bash
+cd alice-dsh
+bun bin/alice.ts init --home .alice-dsh
+
+export ALICE_HOME=$PWD/.alice-dsh
+export OFM_API_KEY=...     # 来自 ~/.ofm-data/settings.json 的 forwardKey
+
+dsh --profile headless --json \
+  "请调用 alice_status 看一下你当前的人格参数"
+```
+
+`ALICE_HOME` 也可在插件行 `config.home` 指定；未指定时按 `ALICE_HOME 环境变量 > 当前目录/.alice-dsh` 回退。
+
+## 测试
+
+```bash
+cd alice-dsh
+bun test test/unit.test.ts     # 6/6（36 断言）
+DSH_HOME=~/.dsh-home node test/e2e.mjs   # 24/24（真实 DSH 进程 + mock 模型）
+```
+
+e2e 覆盖：胶囊注入、`temperature=0.664`、工具面（无 approve/rollback）、`write/edit/apply_patch/bash` 四类 RULES 写入拦截、记忆写入、召回后 `system-reminder` 增量注入、命中 3 次升格、错误/合法提案、owner 审批与回滚后新进程胶囊生效、L0 情绪更新、turn 结束自动复盘与精确 git 提交。
+
+## 与 opencode 轨道的关键差异
+
+| 项 | opencode 1.4.6 轨 | DSH 0.3.0-rc.4 轨 |
+|---|---|---|
+| 插件入口 | `apply()` 返回 hooks 对象 | Cordis 插件 `export function apply(ctx)`，`inject = ['systemPrompt','tools']` |
+| 系统提示注入 | `experimental.chat.system.transform` 每轮 push | `ctx.systemPrompt.section({name:'alice:persona', order:120})`；DSH 增量变化以 `user` 角色的 `<system-reminder>` 发送 |
+| 采样参数 | 可设 `temperature` 与 `topP` | `LlmCallConfig` 只有 `temperature`；`topP` 仅记录不注入 |
+| 工具守卫 | `tool.execute.before` + `permission.ask` | `ctx.tools.guard`（单调拒绝，位于可扩展策略之后，后续监听器无法翻案） |
+| 自动化钩子 | `event(session.idle)` | `agent/turn-stopping`（自动复盘）+ `agent/pre-step`（情绪）+ `agent/request`（温度，DSH 已标 deprecated） |
+| 文件工具参数 | `filePath / file_path / path` | `write/edit` 用 `file_path`；`apply_patch` 需解析补丁头中的 `Add/Update/Delete/Move File` 路径 |
+
+详细验证结论与边界见仓库根目录 `DSH验证报告.md`。
