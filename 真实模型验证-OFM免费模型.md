@@ -1,6 +1,6 @@
 # 真实模型验证记录：Our Free Model（OFM）+ `kilo-auto/free`
 
-> 日期：2026-12-24　环境：云主机 Linux　opencode 1.4.6　插件：`alice-persona-opencode`（完全自有）
+> 日期：2026-12-24　环境：云主机 Linux　opencode 1.4.6　插件：`Alyx-core`（完全自有）
 > 运行目录：`alice-opencode/`　人格目录：`alice-opencode/.alice-eval/`　原始事件流：`alice-opencode/verify/real-eval/*.jsonl`
 
 ## 1. 接入方式

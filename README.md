@@ -1,4 +1,4 @@
-# Alice Persona OpenCode
+# Alyx-core
 
 **Alyx / 爱丽丝**：基于 [opencode](https://opencode.ai) 1.4.6 的**完全自有**人格运行时插件（零第三方运行时依赖，仅 devDependency `@opencode-ai/plugin@1.4.6` 提供类型）。
 
@@ -15,7 +15,7 @@
 | `alice-opencode/verify/` | 测试输出与真实模型运行事件流（`real-eval/*.jsonl`） |
 | `验证报告.md` | 方案逐项验证报告（文献核查、架构、测试结果、缺陷与边界） |
 | `真实模型验证-OFM免费模型.md` | 通过 Our Free Model 免费通道接入真实模型的 7 场景 + A/B 对照记录 |
-| `alice-persona-opencode.zip` | 源码与验证记录打包（便于离线交付） |
+| `Alyx-core.zip` | 源码与验证记录打包（便于离线交付） |
 
 ## 设计要点
 

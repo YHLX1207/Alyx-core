@@ -1,4 +1,4 @@
-# alice-persona-opencode（验证原型）
+# Alyx-core（验证原型）
 
 完全自有的 opencode 插件：把“爱丽丝 / Alyx”实现为**可审计、可回滚、分层演化的人格运行时**。
 不依赖任何第三方插件；只用 opencode 1.4.6 官方插件 API（`@opencode-ai/plugin@1.4.6` 仅作类型依赖）。
