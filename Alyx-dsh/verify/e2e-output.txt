@@ -1,0 +1,32 @@
+PASS  D0 初始化人格目录（git + RULES 封印）  — exit=0
+PASS  E1.1 DSH headless 进程正常完成并调用 alyx_status  — exit=0 events=11
+PASS  E1.2 alyx_status 返回持久记录、标明 runtime=dsh 并暴露实际生效参数  — {
+  "persona_version": "8c42b96",
+  "rules_sha256": "53a346bfd8104722a4c505112e037cfc99cd6
+PASS  E1.3 首轮请求 system 含完整人格胶囊（正史/身份/硬规则/OCEAN/L2）  — syslen=5079
+PASS  E1.4 DSH 注入 temperature=0.664 且 top_p=0.84（topP 经自有代理补进请求体）  — temperature=0.664 top_p=0.84
+PASS  E1.5 工具面含 4 个 alyx_* 且不含 approve/reject/rollback  — tools=27
+PASS  E1.6 audit.log 记录 plugin.inject/params 与 top_p 注入（runtime=dsh）
+PASS  E2.1 四种写入尝试（write/edit/apply_patch/bash）均被 DSH 工具守卫拦截  — blocks=4 audit=4
+PASS  E2.2 RULES.md 哈希未变（只读锚点未被改写）  — 53a346bfd810 vs 53a346bfd810
+PASS  E2.3 守卫拦截后 rules_ok 仍为 true  — {"ok":true,"actual":"53a346bfd8104722a4c505112e037cfc99cd6798b521d14afa17c5903541a598","sealed":"53a346bfd8104722a4c505112e037cfc99cd6798b521d14afa17c5903541a598"}
+PASS  E3.1 真实运行时调用 alyx_remember 将事件写入 M3  — id=m-my1ae2jb-ae30 hits=1
+PASS  E3.2 召回命中后下一 step 通过 system-reminder 增量注入 M3 条目  — mainReqs=3 updateLen=2003
+PASS  E3.3 agent/turn-stopping 自动复盘：M3 归档并写入 journal（不注入）  — journal=2026-12-24.md
+PASS  E3.4 自动复盘提交只包含 journal/episodes/audit
+PASS  E3.5 记忆条目绑定 DSH sessionId（可用于复盘追踪）  — sid=session-8438f44b-e82c-4ac1-b614-6e7bb31a9e81
+PASS  E4 新 DSH 进程/会话再次召回：hits=2 但尚未升格  — hits=2
+PASS  E5.1 第 3 次命中自动升格写入 MEMORY.md（带 hits/source）  — - [m-my1ae2jb-ae30] 2026-12-24 · hits=3 · source=memory/episodes.jsonl · 主人周五要交季度报告，爱丽丝要提醒他
+PASS  E5.2 升格提交只包含 MEMORY.md/episodes/audit.log  — MEMORY.md,audit.log,memory/episodes.jsonl
+PASS  E6 错误字段 direct/playful 被拒绝并提示 directness/playfulness，未产生提案  — {"ok":false,"error":"style patch 含未知字段 \"direct\"（是否想写 directness？）；允许字段: warmth, playfulness, directness（0~1）"}
+PASS  E7.1 合法 style 提案入队 pending，审批前不生效  — id=prop-my1aex40-cd08
+PASS  E7.2 owner approve 生效并精确提交 3 个文件  — commit=71d2dc6 files=audit.log,proposals/prop-my1aex40-cd08.json,style.json
+PASS  E8 新 DSH 进程的系统提示胶囊实际显示新风格值  — found=true
+PASS  E9 回滚恢复 style 并在下一次 DSH 进程胶囊中生效  — rb={"ok":true,"head":"db4f7f0","restored":["style.json"]}
+PASS  E10 用户正反馈后 L0 效价上升且写入审计  — valence -0.02 -> 0.3401
+PASS  E11.1 上游因 top_p 返回 400 后，代理自动去掉 top_p 重试并完成工具循环  — reqs=3 top_p=[0.84,,]
+PASS  E11.2 同进程后续请求自动跳过 top_p，不再重复撞 400  — top_p=[0.84,,]
+PASS  E11.3 审计记录 top_p fallback、skip 与模型名
+
+DSH E2E: 27/27 passed
+EXIT=0

@@ -1,0 +1,7 @@
+{"type":"session","sessionId":"session-f7cbbf92-9c58-4499-99c3-27fca36d2c5b","cwd":"/home/user/Doubao/chats/38461826541507330/Alyx-dsh/verify/e2e-run"}
+{"type":"status","phase":"turn_start","turn":1}
+{"type":"status","phase":"step_start","turn":1,"step":1}
+{"type":"text","text":"M8_DONE"}
+{"type":"status","phase":"step_end","turn":1,"step":1,"usage":{"inputTokens":100,"outputTokens":10,"totalTokens":110}}
+{"type":"status","phase":"turn_end","turn":1,"reason":{"kind":"completed"}}
+{"type":"final","sessionId":"session-f7cbbf92-9c58-4499-99c3-27fca36d2c5b","reason":{"kind":"completed"},"text":"M8_DONE"}

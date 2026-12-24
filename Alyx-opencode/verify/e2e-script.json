@@ -1,0 +1,16 @@
+{
+  "scenario": "e6-recall",
+  "steps": [
+    {
+      "type": "tool",
+      "name": "alyx_recall",
+      "args": {
+        "query": "季度报告 提醒"
+      }
+    },
+    {
+      "type": "text",
+      "text": "OK_RECALLED"
+    }
+  ]
+}

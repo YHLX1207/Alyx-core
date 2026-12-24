@@ -1,0 +1,7 @@
+{"type":"session","sessionId":"session-42330dea-a41e-4708-b2d1-2a275dd71988","cwd":"/home/user/Doubao/chats/38461826541507330/Alyx-dsh/verify/e2e-run"}
+{"type":"status","phase":"turn_start","turn":1}
+{"type":"status","phase":"step_start","turn":1,"step":1}
+{"type":"text","text":"M10_DONE"}
+{"type":"status","phase":"step_end","turn":1,"step":1,"usage":{"inputTokens":100,"outputTokens":10,"totalTokens":110}}
+{"type":"status","phase":"turn_end","turn":1,"reason":{"kind":"completed"}}
+{"type":"final","sessionId":"session-42330dea-a41e-4708-b2d1-2a275dd71988","reason":{"kind":"completed"},"text":"M10_DONE"}

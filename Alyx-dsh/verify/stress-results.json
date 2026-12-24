@@ -1,0 +1,288 @@
+{
+  "ts": "2026-12-24T08:18:09.131Z",
+  "total": 17,
+  "passed": 17,
+  "failed": 0,
+  "metrics": {
+    "proxyLoad": {
+      "requests": 1000,
+      "concurrency": 50,
+      "elapsedMs": 544,
+      "rps": 1837,
+      "ok": 1000,
+      "errors": 0,
+      "topPMismatch": 0,
+      "latencyMs": {
+        "n": 1000,
+        "p50": 17.07,
+        "p95": 43.98,
+        "p99": 247.72,
+        "max": 330.13
+      },
+      "rssMB": {
+        "before": 36,
+        "after": 54,
+        "delta": 18
+      }
+    },
+    "slowConcurrency": {
+      "requests": 40,
+      "concurrency": 40,
+      "upstreamDelayMs": 150,
+      "elapsedMs": 161,
+      "ok": 40
+    },
+    "largePayload": {
+      "requests": 40,
+      "payloadKB": 128,
+      "concurrency": 20,
+      "ok": 40,
+      "latencyMs": {
+        "n": 40,
+        "p50": 44.18,
+        "p95": 54.3,
+        "p99": 54.46,
+        "max": 54.69
+      }
+    },
+    "memoryScale": {
+      "totalItems": 5000,
+      "tierCounts": {
+        "M1": 500,
+        "M2": 500,
+        "M3": 2000,
+        "M4": 2000
+      },
+      "capsule": {
+        "runs": 100,
+        "tokens": 2159,
+        "rulesOk": true,
+        "latencyMs": {
+          "n": 100,
+          "p50": 28.15,
+          "p95": 33.66,
+          "p99": 37.54,
+          "max": 38.84
+        }
+      },
+      "recall": {
+        "runs": 100,
+        "ok": 100,
+        "nonEmptyRate": 1,
+        "latencyMs": {
+          "n": 100,
+          "p50": 24.36,
+          "p95": 267.2,
+          "p99": 331.59,
+          "max": 341.11
+        },
+        "promotedLines": 70
+      },
+      "m1Budget": {
+        "tokens": 366,
+        "budget": 400,
+        "picked": 8,
+        "dropped": 23
+      }
+    },
+    "auditBench": {
+      "lines": 3000,
+      "elapsedMs": 31,
+      "perSec": 96552,
+      "parsed": 3000
+    },
+    "dshConcurrent": {
+      "workers": 6,
+      "elapsedWallMs": 64102,
+      "workerMs": [
+        63998,
+        62609,
+        63359,
+        64102,
+        62662,
+        59274
+      ],
+      "allExit0": true,
+      "allFinal": true,
+      "allMem": true,
+      "m3Count": 6,
+      "allProxy": true,
+      "paramsEvents": 12,
+      "injectEvents": 12,
+      "curateEvents": 6,
+      "reqStats": [
+        {
+          "i": 0,
+          "ms": 63998,
+          "exit": 0,
+          "main": 2,
+          "topP": [
+            0.84,
+            0.84
+          ],
+          "temp": [
+            0.664,
+            0.664
+          ]
+        },
+        {
+          "i": 1,
+          "ms": 62609,
+          "exit": 0,
+          "main": 2,
+          "topP": [
+            0.84,
+            0.84
+          ],
+          "temp": [
+            0.664,
+            0.664
+          ]
+        },
+        {
+          "i": 2,
+          "ms": 63359,
+          "exit": 0,
+          "main": 2,
+          "topP": [
+            0.84,
+            0.84
+          ],
+          "temp": [
+            0.664,
+            0.664
+          ]
+        },
+        {
+          "i": 3,
+          "ms": 64102,
+          "exit": 0,
+          "main": 2,
+          "topP": [
+            0.84,
+            0.84
+          ],
+          "temp": [
+            0.664,
+            0.664
+          ]
+        },
+        {
+          "i": 4,
+          "ms": 62662,
+          "exit": 0,
+          "main": 2,
+          "topP": [
+            0.84,
+            0.84
+          ],
+          "temp": [
+            0.664,
+            0.664
+          ]
+        },
+        {
+          "i": 5,
+          "ms": 59274,
+          "exit": 0,
+          "main": 2,
+          "topP": [
+            0.84,
+            0.84
+          ],
+          "temp": [
+            0.664,
+            0.664
+          ]
+        }
+      ]
+    }
+  },
+  "results": [
+    {
+      "name": "S1.1 1000 请求/并发 50 全部成功无错误",
+      "pass": true,
+      "detail": "ok=1000/1000 errors=0 sample="
+    },
+    {
+      "name": "S1.2 压测下 top_p 按会话零错配",
+      "pass": true,
+      "detail": "mismatch=0 upstream=1000"
+    },
+    {
+      "name": "S1.3 吞吐与 p95 延迟达标",
+      "pass": true,
+      "detail": "rps=1837 p50=17.07ms p95=43.98ms p99=247.72ms"
+    },
+    {
+      "name": "S1.4 压测期间审计日志逐条落盘",
+      "pass": true,
+      "detail": "lines=1000"
+    },
+    {
+      "name": "S2.1 40 路慢上游请求真并发（非串行 40×150ms）",
+      "pass": true,
+      "detail": "elapsed=161ms ok=40/40"
+    },
+    {
+      "name": "S3.1 40×128KB 并发请求全部成功",
+      "pass": true,
+      "detail": "ok=40/40 p95=54.3ms"
+    },
+    {
+      "name": "S4.1 5000 条记忆胶囊组装 100 次无错误",
+      "pass": true,
+      "detail": "err= tokens=2159 p95=33.66ms"
+    },
+    {
+      "name": "S4.2 5000 条记忆召回 100 次全部命中",
+      "pass": true,
+      "detail": "ok=100/100 err= p50=24.36ms p95=267.2ms"
+    },
+    {
+      "name": "S4.3 召回 p95 延迟 < 500ms",
+      "pass": true,
+      "detail": "p95=267.2ms p99=331.59ms"
+    },
+    {
+      "name": "S5.1 记忆文本 4000/4001 字边界校验",
+      "pass": true,
+      "detail": "4001Rejected=true"
+    },
+    {
+      "name": "S5.2 M1 注入严格不超 400 token 预算",
+      "pass": true,
+      "detail": "tokens=366/400 picked=8 dropped=23"
+    },
+    {
+      "name": "S6.1 3000 条审计写入完整可解析",
+      "pass": true,
+      "detail": "elapsed=31ms parse=3000/3000"
+    },
+    {
+      "name": "S7.1 6 路 DSH 并发全部正常退出并完成回复",
+      "pass": true,
+      "detail": "exit0=6/6 final=6/6 err="
+    },
+    {
+      "name": "S7.2 并发 alyx_remember 6 条全部持久化（无丢失）",
+      "pass": true,
+      "detail": "found=6/6 m3Total=6"
+    },
+    {
+      "name": "S7.3 每路会话 top_p 与 temperature 均注入且一致",
+      "pass": true,
+      "detail": "[[0,[0.84,0.84],[0.664,0.664]],[1,[0.84,0.84],[0.664,0.664]],[2,[0.84,0.84],[0.664,0.664]],[3,[0.84,0.84],[0.664,0.664]],[4,[0.84,0.84],[0.664,0.664]],[5,[0.84,0.84],[0.664,0.664]]]"
+    },
+    {
+      "name": "S7.4 审计与自动复盘在并发下完整",
+      "pass": true,
+      "detail": "params=12 inject=12 curate=6"
+    },
+    {
+      "name": "S7.5 并发自动复盘完成后 git 仓库仍可读",
+      "pass": true,
+      "detail": "git=true"
+    }
+  ]
+}

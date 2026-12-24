@@ -1,6 +1,6 @@
 # 运行时人格目录（含嵌套 git 与测试现场，不入库）
-.alice/
-.alice-*/
+.alyx/
+.alyx-*/
 **/node_modules/
 .tmp-tool-results/
 **/verify/supervisor.log
@@ -8,4 +8,5 @@
 .DS_Store
 
 # 压力/干扰测试临时现场
-alice-dsh/verify/stress-run/
+Alyx-dsh/verify/stress-run/
+Alyx-dsh/verify/e2e-run/
